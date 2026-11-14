@@ -18,13 +18,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultMatcher;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.scheduling.enabled=false")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public abstract class IntegrationTest {
 
     private static final List<String> TABLES = List.of(
-            "product", "stock", "coupon", "orders", "order_line", "payment", "shipment");
+            "product", "stock", "coupon", "orders", "order_line", "payment", "shipment", "outbox_event");
 
     @Autowired
     protected MockMvc mockMvc;
