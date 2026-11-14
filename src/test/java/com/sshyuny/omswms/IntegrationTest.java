@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.sshyuny.omswms.shipment.ShipmentService;
+
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +33,9 @@ public abstract class IntegrationTest {
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    ShipmentService shipmentService;
 
     @BeforeEach
     void cleanUpDatabase() {
@@ -74,6 +79,10 @@ public abstract class IntegrationTest {
     protected String pay(Long orderId) throws Exception {
         String response = postJson("/api/orders/" + orderId + "/payment", "", status().isCreated());
         return JsonPath.parse(response).read("$.pgTransactionId", String.class);
+    }
+
+    protected void createShipment(Long orderId) {
+        shipmentService.createShipment(orderId);
     }
 
     protected Long shipmentIdOf(Long orderId) throws Exception {

@@ -21,6 +21,7 @@ class PaymentApiTest extends IntegrationTest {
         Long productId = createProduct("SKU-001", 10_000L);
         setStock(productId, 10);
         Long orderId = createOrder(productId, 2);
+        createShipment(orderId);
 
         String response = postJson("/api/orders/" + orderId + "/payment", "", status().isCreated());
 
