@@ -35,10 +35,16 @@ public class OutboxEvent {
     private String status;
 
     @Column(nullable = false)
+    private Integer attemptCount = 0;
+
+    @Column(nullable = false)
     private LocalDateTime createdAt;
 
     @Column
     private LocalDateTime processedAt;
+
+    @Column
+    private LocalDateTime lastFailedAt;
 
     public OutboxEvent(String eventType, String payload) {
         this.eventType = eventType;
