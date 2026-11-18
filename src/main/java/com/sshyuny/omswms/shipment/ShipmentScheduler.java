@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import com.sshyuny.omswms.common.BusinessException;
 import com.sshyuny.omswms.common.OutboxEvent;
 import com.sshyuny.omswms.common.OutboxEventJpaRepository;
 
@@ -34,12 +35,16 @@ public class ShipmentScheduler {
             ShipmentCreation shipmentCreation = mapper.readValue(payload, ShipmentCreation.class);
             Long orderId = Long.valueOf(shipmentCreation.orderId());
 
+            event.setAttemptCount(event.getAttemptCount() + 1);
+
             try {
                 shipmentService.createShipment(orderId);
                 event.setStatus("PROCESSED");
                 event.setProcessedAt(LocalDateTime.now());
                 outboxEventJpaRepository.save(event);
             } catch (Exception e) {
+                event.setLastFailedAt(LocalDateTime.now());
+                outboxEventJpaRepository.save(event);
                 log.error("출고 생성 이벤트 처리 실패: eventId={}, orderId={}", event.getId(), orderId, e);
             }
         }
