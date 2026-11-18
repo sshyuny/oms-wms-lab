@@ -29,8 +29,13 @@ public class ShipmentScheduler {
 
         List<OutboxEvent> shipmentCreationEvents = outboxEventJpaRepository.findByEventTypeAndStatus(
             "SHIPMENT_CREATION_REQUESTED", "PENDING");
+        LocalDateTime now = LocalDateTime.now();
         
         for (OutboxEvent event : shipmentCreationEvents) {
+            LocalDateTime lastFailedAt = event.getLastFailedAt();
+            if (lastFailedAt != null && lastFailedAt.isAfter(now.minusMinutes(10)))
+                continue;
+
             String payload = event.getPayload();
             ShipmentCreation shipmentCreation = mapper.readValue(payload, ShipmentCreation.class);
             Long orderId = Long.valueOf(shipmentCreation.orderId());
@@ -40,10 +45,10 @@ public class ShipmentScheduler {
             try {
                 shipmentService.createShipment(orderId);
                 event.setStatus("PROCESSED");
-                event.setProcessedAt(LocalDateTime.now());
+                event.setProcessedAt(now);
                 outboxEventJpaRepository.save(event);
             } catch (Exception e) {
-                event.setLastFailedAt(LocalDateTime.now());
+                event.setLastFailedAt(now);
                 outboxEventJpaRepository.save(event);
                 log.error("출고 생성 이벤트 처리 실패: eventId={}, orderId={}", event.getId(), orderId, e);
             }

@@ -58,4 +58,40 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         assertThat(oe1.getAttemptCount()).isEqualTo(1);
     }
 
+    @Test
+    @Transactional
+    void 실패로부터_적정시점이_지나야_재시도를_한다() {
+        // given
+        // LocalDateTime givenTime = LocalDateTime.of(2026, 11, 18, 20, 06);
+        LocalDateTime givenTime = LocalDateTime.now();
+        LocalDateTime createdTime = givenTime.minusHours(1);
+
+        // 10분 전 실패
+        OutboxEvent outboxEvent1 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
+            {"orderId": 1}
+        """);
+        outboxEvent1.setAttemptCount(1);
+        outboxEvent1.setLastFailedAt(givenTime.minusSeconds(10*60+1));
+        outboxEvent1.setCreatedAt(createdTime);
+        // 9분 전 실패
+        OutboxEvent outboxEvent2 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
+            {"orderId": 2}
+        """);
+        outboxEvent2.setAttemptCount(1);
+        outboxEvent2.setLastFailedAt(givenTime.minusSeconds(1*60));
+        outboxEvent2.setCreatedAt(createdTime);
+
+        outboxEventJpaRepository.save(outboxEvent1);
+        outboxEventJpaRepository.save(outboxEvent2);
+
+        // when
+        sut.createShipment();
+
+        em.flush();
+        em.clear();
+
+        // then
+        assertThat(outboxEvent1.getAttemptCount()).isEqualTo(2);
+        assertThat(outboxEvent2.getAttemptCount()).isEqualTo(1);
+    }
 }
