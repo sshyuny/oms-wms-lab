@@ -48,7 +48,7 @@ public class ShipmentSchedulerTest extends IntegrationTest {
         outboxEventJpaRepository.save(outboxEvent3);
 
         // when
-        sut.createShipment();
+        sut.run();
 
         em.flush();
         em.clear();
