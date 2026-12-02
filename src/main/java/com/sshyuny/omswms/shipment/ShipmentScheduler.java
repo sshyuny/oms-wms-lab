@@ -51,6 +51,9 @@ public class ShipmentScheduler {
                 event.setProcessedAt(LocalDateTime.now());
                 outboxEventJpaRepository.save(event);
             } catch (Exception e) {
+                if (event.getAttemptCount() >= 6) {
+                    event.setStatus("FAILED");
+                }
                 event.setLastFailedAt(LocalDateTime.now());
                 outboxEventJpaRepository.save(event);
                 log.error("출고 생성 이벤트 처리 실패: eventId={}, orderId={}", event.getId(), orderId, e);

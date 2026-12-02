@@ -96,4 +96,59 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         assertThat(oe2.getAttemptCount()).isEqualTo(1);
     }
 
+    @Test 
+    @Transactional
+    void 재시도_횟수와_시도결과에_따라_다른_이벤트상태값을_가진다() {
+        // given
+        willThrow(new BusinessException(ErrorCode.WAREHOUSE_SUSPENDED))
+            .given(shipmentService)
+            .createShipment(1L);
+        willThrow(new BusinessException(ErrorCode.WAREHOUSE_SUSPENDED))
+            .given(shipmentService)
+            .createShipment(3L);
+        LocalDateTime evaluationTime = LocalDateTime.of(2026, 11, 18, 20, 06);
+        LocalDateTime createdTime = evaluationTime.minusHours(1);
+
+        // 재시도 횟수가 6번째인 이벤트 & 이번 재시도에서 실패
+        OutboxEvent outboxEvent1 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
+            {"orderId": 1}
+        """);
+        outboxEvent1.setAttemptCount(5);
+        outboxEvent1.setLastFailedAt(evaluationTime.minusSeconds(10*60));
+        outboxEvent1.setCreatedAt(createdTime);
+        // 재시도 횟수가 6번째인 이벤트 & 이번 재시도에서 성공
+        OutboxEvent outboxEvent2 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
+            {"orderId": 2}
+        """);
+        outboxEvent2.setAttemptCount(5);
+        outboxEvent2.setLastFailedAt(evaluationTime.minusSeconds(10*60));
+        outboxEvent2.setCreatedAt(createdTime);
+        // 재시도 횟수가 5번째인 이벤트 & 이번 재시도에서 실패
+        OutboxEvent outboxEvent3 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
+            {"orderId": 3}
+        """);
+        outboxEvent3.setAttemptCount(4);
+        outboxEvent3.setLastFailedAt(evaluationTime.minusSeconds(10*60));
+        outboxEvent3.setCreatedAt(createdTime);
+
+        outboxEventJpaRepository.save(outboxEvent1);
+        outboxEventJpaRepository.save(outboxEvent2);
+        outboxEventJpaRepository.save(outboxEvent3);
+
+        // when
+        sut.processPendingEvents(evaluationTime);
+
+        em.flush();
+        em.clear();
+
+        // then
+        OutboxEvent oe1 = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
+        OutboxEvent oe2 = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
+        OutboxEvent oe3 = outboxEventJpaRepository.findById(outboxEvent3.getId()).get();
+        assertThat(oe1.getStatus()).isEqualTo("FAILED");
+        assertThat(oe2.getStatus()).isEqualTo("PROCESSED");
+        assertThat(oe3.getStatus()).isEqualTo("PENDING");
+        assertThat(oe3.getAttemptCount()).isEqualTo(5);
+    }
+
 }
