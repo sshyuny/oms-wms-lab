@@ -90,8 +90,10 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         em.clear();
 
         // then
-        assertThat(outboxEvent1.getAttemptCount()).isEqualTo(2);
-        assertThat(outboxEvent2.getAttemptCount()).isEqualTo(1);
+        OutboxEvent oe1 = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
+        OutboxEvent oe2 = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
+        assertThat(oe1.getAttemptCount()).isEqualTo(2);
+        assertThat(oe2.getAttemptCount()).isEqualTo(1);
     }
 
 }
