@@ -47,17 +47,28 @@ public class ShipmentScheduler {
                 continue;
             }
 
-            String payload = event.getPayload();
-            ShipmentCreation shipmentCreation = mapper.readValue(payload, ShipmentCreation.class);
-            Long orderId = Long.valueOf(shipmentCreation.orderId());
-
             // 이번 시도 횟수 반영
             event.setAttemptCount(event.getAttemptCount() + 1);
+
+            String payload = event.getPayload();
+            Long orderId;
+            try {
+                ShipmentCreation shipmentCreation = mapper.readValue(payload, ShipmentCreation.class);
+                orderId = Long.valueOf(shipmentCreation.orderId());
+            } catch (Exception e) {
+                if (event.getAttemptCount() >= MAX_ATTEMPTS) {
+                    event.setStatus("FAILED");
+                }
+                event.setLastFailedAt(LocalDateTime.now());
+                outboxEventJpaRepository.save(event);
+                log.error("출고 생성 이벤트 페이로드 JSON 파싱 중 실패: eventId={}", event.getId(), e);
+                continue;
+            }
 
             try {
                 shipmentService.createShipment(orderId);
             } catch (Exception e) {
-                if (event.getAttemptCount() > MAX_ATTEMPTS) {
+                if (event.getAttemptCount() >= MAX_ATTEMPTS) {
                     event.setStatus("FAILED");
                 }
                 event.setLastFailedAt(LocalDateTime.now());
