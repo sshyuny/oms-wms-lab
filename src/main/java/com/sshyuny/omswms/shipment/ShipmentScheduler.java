@@ -41,7 +41,7 @@ public class ShipmentScheduler {
 
             if (lastFailedAt != null && lastFailedAt.isAfter(evaluationTime.minusMinutes(10)))
                 continue;
-            if (event.getAttemptCount() > MAX_ATTEMPTS) {
+            if (event.getAttemptCount() >= MAX_ATTEMPTS) {
                 event.setStatus("FAILED");
                 outboxEventJpaRepository.save(event);
                 continue;

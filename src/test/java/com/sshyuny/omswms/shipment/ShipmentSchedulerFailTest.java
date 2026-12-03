@@ -215,11 +215,11 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         LocalDateTime lastFailedAt = evaluationTime.minusSeconds(10*60+10);
         LocalDateTime createdTime = evaluationTime.minusHours(1);
 
-        // 전체 시도 횟수가 7번째이면서 상태가 PENDING인 이벤트 (로직상 불가능한 상태의 이벤트 가정)
+        // 전체 시도 횟수가 6번째이면서 상태가 PENDING인 이벤트 (로직상 불가능한 상태의 이벤트 가정)
         OutboxEvent outboxEvent1 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
             {"orderId": 1}
         """);
-        outboxEvent1.setAttemptCount(7);
+        outboxEvent1.setAttemptCount(6);
         outboxEvent1.setStatus("PENDING");
         outboxEvent1.setLastFailedAt(lastFailedAt);
         outboxEvent1.setCreatedAt(createdTime);
@@ -244,7 +244,7 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         // then
         OutboxEvent oe1 = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
         OutboxEvent oe2 = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
-        assertThat(oe1.getAttemptCount()).isEqualTo(7);
+        assertThat(oe1.getAttemptCount()).isEqualTo(6);
         assertThat(oe1.getStatus()).isEqualTo("FAILED");
         assertThat(oe2.getAttemptCount()).isEqualTo(4);
     }
