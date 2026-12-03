@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sshyuny.omswms.common.OutboxEvent;
 import com.sshyuny.omswms.common.OutboxEventJpaRepository;
+import com.sshyuny.omswms.common.OutboxEventStatus;
 import com.sshyuny.omswms.IntegrationTest;
 
 import jakarta.persistence.EntityManager;
@@ -35,7 +36,7 @@ public class ShipmentSchedulerTest extends IntegrationTest {
         OutboxEvent outboxEvent2 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
             {"orderId": 2}
         """);
-        outboxEvent2.setStatus("PROCESSED");
+        outboxEvent2.setStatus(OutboxEventStatus.PROCESSED);
         LocalDateTime givenTime = LocalDateTime.of(2026, 11, 14, 13, 44);
         outboxEvent2.setProcessedAt(givenTime);
         OutboxEvent outboxEvent3 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
@@ -58,10 +59,10 @@ public class ShipmentSchedulerTest extends IntegrationTest {
         OutboxEvent oe2 = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
         OutboxEvent oe3 = outboxEventJpaRepository.findById(outboxEvent3.getId()).get();
 
-        assertThat(oe1.getStatus()).isEqualTo("PROCESSED");
+        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
         assertThat(oe1.getProcessedAt()).isNotNull();
         assertThat(oe2.getProcessedAt()).isEqualTo(givenTime);
-        assertThat(oe3.getStatus()).isEqualTo("PENDING");
+        assertThat(oe3.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
         assertThat(oe3.getProcessedAt()).isNull();
 
         Shipment shipment1 = shipmentJpaRepository.findByOrderId(1L).get();

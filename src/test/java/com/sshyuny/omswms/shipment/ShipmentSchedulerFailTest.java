@@ -19,6 +19,7 @@ import com.sshyuny.omswms.common.BusinessException;
 import com.sshyuny.omswms.common.ErrorCode;
 import com.sshyuny.omswms.common.OutboxEvent;
 import com.sshyuny.omswms.common.OutboxEventJpaRepository;
+import com.sshyuny.omswms.common.OutboxEventStatus;
 
 import jakarta.persistence.EntityManager;
 
@@ -148,9 +149,9 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         OutboxEvent oe1 = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
         OutboxEvent oe2 = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
         OutboxEvent oe3 = outboxEventJpaRepository.findById(outboxEvent3.getId()).get();
-        assertThat(oe1.getStatus()).isEqualTo("FAILED");
-        assertThat(oe2.getStatus()).isEqualTo("PROCESSED");
-        assertThat(oe3.getStatus()).isEqualTo("PENDING");
+        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.FAILED);
+        assertThat(oe2.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
+        assertThat(oe3.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
         assertThat(oe1.getAttemptCount()).isEqualTo(6);
         assertThat(oe2.getAttemptCount()).isEqualTo(6);
         assertThat(oe3.getAttemptCount()).isEqualTo(5);
@@ -177,10 +178,10 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
             OutboxEvent savedEvent = outboxEventJpaRepository.findById(failedEvent.getId()).orElseThrow();
             assertThat(savedEvent.getAttemptCount()).isEqualTo(1);
             assertThat(savedEvent.getLastFailedAt()).isNotNull();
-            assertThat(savedEvent.getStatus()).isEqualTo("PENDING");
+            assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
         }
         OutboxEvent savedValidEvent = outboxEventJpaRepository.findById(validEvent.getId()).orElseThrow();
-        assertThat(savedValidEvent.getStatus()).isEqualTo("PROCESSED");
+        assertThat(savedValidEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
         verify(shipmentService).createShipment(3L);
         verifyNoMoreInteractions(shipmentService);
     }
@@ -204,7 +205,7 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         assertThat(savedEvent.getAttemptCount()).isEqualTo(6);
         assertThat(savedEvent.getLastFailedAt()).isAfter(previousFailureTime);
         verifyNoMoreInteractions(shipmentService);
-        assertThat(savedEvent.getStatus()).isEqualTo("FAILED");
+        assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.FAILED);
     }
 
     @Test
@@ -220,7 +221,7 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
             {"orderId": 1}
         """);
         outboxEvent1.setAttemptCount(6);
-        outboxEvent1.setStatus("PENDING");
+        outboxEvent1.setStatus(OutboxEventStatus.PENDING);
         outboxEvent1.setLastFailedAt(lastFailedAt);
         outboxEvent1.setCreatedAt(createdTime);
         // 상태가 FAILED이면서 전체 시도 횟수가 4번째인 이벤트 (로직상 불가능한 상태의 이벤트 가정)
@@ -228,7 +229,7 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
             {"orderId": 2}
         """);
         outboxEvent2.setAttemptCount(4);
-        outboxEvent2.setStatus("FAILED");
+        outboxEvent2.setStatus(OutboxEventStatus.FAILED);
         outboxEvent2.setLastFailedAt(lastFailedAt);
         outboxEvent2.setCreatedAt(createdTime);
 
@@ -245,7 +246,7 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         OutboxEvent oe1 = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
         OutboxEvent oe2 = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
         assertThat(oe1.getAttemptCount()).isEqualTo(6);
-        assertThat(oe1.getStatus()).isEqualTo("FAILED");
+        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.FAILED);
         assertThat(oe2.getAttemptCount()).isEqualTo(4);
     }
 

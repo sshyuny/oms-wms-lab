@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import com.sshyuny.omswms.common.OutboxEvent;
 import com.sshyuny.omswms.common.OutboxEventJpaRepository;
+import com.sshyuny.omswms.common.OutboxEventStatus;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +35,7 @@ public class ShipmentScheduler {
 
     void processPendingEvents(LocalDateTime evaluationTime) {
         List<OutboxEvent> shipmentCreationEvents = outboxEventJpaRepository.findByEventTypeAndStatus(
-            "SHIPMENT_CREATION_REQUESTED", "PENDING");
+            "SHIPMENT_CREATION_REQUESTED", OutboxEventStatus.PENDING);
         
         for (OutboxEvent event : shipmentCreationEvents) {
             LocalDateTime lastFailedAt = event.getLastFailedAt();
@@ -42,7 +43,7 @@ public class ShipmentScheduler {
             if (lastFailedAt != null && lastFailedAt.isAfter(evaluationTime.minusMinutes(10)))
                 continue;
             if (event.getAttemptCount() >= MAX_ATTEMPTS) {
-                event.setStatus("FAILED");
+                event.setStatus(OutboxEventStatus.FAILED);
                 outboxEventJpaRepository.save(event);
                 continue;
             }
@@ -57,7 +58,7 @@ public class ShipmentScheduler {
                 orderId = Long.valueOf(shipmentCreation.orderId());
             } catch (Exception e) {
                 if (event.getAttemptCount() >= MAX_ATTEMPTS) {
-                    event.setStatus("FAILED");
+                    event.setStatus(OutboxEventStatus.FAILED);
                 }
                 event.setLastFailedAt(LocalDateTime.now());
                 outboxEventJpaRepository.save(event);
@@ -69,7 +70,7 @@ public class ShipmentScheduler {
                 shipmentService.createShipment(orderId);
             } catch (Exception e) {
                 if (event.getAttemptCount() >= MAX_ATTEMPTS) {
-                    event.setStatus("FAILED");
+                    event.setStatus(OutboxEventStatus.FAILED);
                 }
                 event.setLastFailedAt(LocalDateTime.now());
                 outboxEventJpaRepository.save(event);
@@ -77,7 +78,7 @@ public class ShipmentScheduler {
                 continue;
             }
 
-            event.setStatus("PROCESSED");
+            event.setStatus(OutboxEventStatus.PROCESSED);
             event.setProcessedAt(LocalDateTime.now());
             outboxEventJpaRepository.save(event);
         }

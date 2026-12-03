@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -31,8 +33,10 @@ public class OutboxEvent {
     @Column(nullable = false, columnDefinition = "json")
     private String payload;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
-    private String status;
+    private OutboxEventStatus status;
 
     @Column(nullable = false)
     private Integer attemptCount = 0;
@@ -49,7 +53,7 @@ public class OutboxEvent {
     public OutboxEvent(String eventType, String payload) {
         this.eventType = eventType;
         this.payload = payload;
-        this.status = "PENDING";
+        this.status = OutboxEventStatus.PENDING;
         this.createdAt = LocalDateTime.now();
     }
 
