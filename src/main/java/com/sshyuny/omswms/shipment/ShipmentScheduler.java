@@ -23,6 +23,8 @@ public class ShipmentScheduler {
 
     private final ObjectMapper mapper;
 
+    private static final int MAX_ATTEMPTS = 6;
+
     @Scheduled(fixedRate = 10000)
     public void run() {
 
@@ -43,21 +45,24 @@ public class ShipmentScheduler {
             ShipmentCreation shipmentCreation = mapper.readValue(payload, ShipmentCreation.class);
             Long orderId = Long.valueOf(shipmentCreation.orderId());
 
+            // 이번 시도 횟수 반영
             event.setAttemptCount(event.getAttemptCount() + 1);
 
             try {
                 shipmentService.createShipment(orderId);
-                event.setStatus("PROCESSED");
-                event.setProcessedAt(LocalDateTime.now());
-                outboxEventJpaRepository.save(event);
             } catch (Exception e) {
-                if (event.getAttemptCount() >= 6) {
+                if (event.getAttemptCount() > MAX_ATTEMPTS) {
                     event.setStatus("FAILED");
                 }
                 event.setLastFailedAt(LocalDateTime.now());
                 outboxEventJpaRepository.save(event);
                 log.error("출고 생성 이벤트 처리 실패: eventId={}, orderId={}", event.getId(), orderId, e);
+                continue;
             }
+
+            event.setStatus("PROCESSED");
+            event.setProcessedAt(LocalDateTime.now());
+            outboxEventJpaRepository.save(event);
         }
     }
 

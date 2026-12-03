@@ -109,26 +109,26 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         LocalDateTime evaluationTime = LocalDateTime.of(2026, 11, 18, 20, 06);
         LocalDateTime createdTime = evaluationTime.minusHours(1);
 
-        // 재시도 횟수가 6번째인 이벤트 & 이번 재시도에서 실패
+        // 전체 시도 횟수가 6번째인 이벤트 & 이번 재시도에서 실패
         OutboxEvent outboxEvent1 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
             {"orderId": 1}
         """);
-        outboxEvent1.setAttemptCount(5);
-        outboxEvent1.setLastFailedAt(evaluationTime.minusSeconds(10*60));
+        outboxEvent1.setAttemptCount(6);
+        outboxEvent1.setLastFailedAt(evaluationTime.minusSeconds(10*60+10));
         outboxEvent1.setCreatedAt(createdTime);
-        // 재시도 횟수가 6번째인 이벤트 & 이번 재시도에서 성공
+        // 전체 시도 횟수가 6번째인 이벤트 & 이번 재시도에서 성공
         OutboxEvent outboxEvent2 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
             {"orderId": 2}
         """);
-        outboxEvent2.setAttemptCount(5);
-        outboxEvent2.setLastFailedAt(evaluationTime.minusSeconds(10*60));
+        outboxEvent2.setAttemptCount(6);
+        outboxEvent2.setLastFailedAt(evaluationTime.minusSeconds(10*60+10));
         outboxEvent2.setCreatedAt(createdTime);
-        // 재시도 횟수가 5번째인 이벤트 & 이번 재시도에서 실패
+        // 전체 시도 횟수가 5번째인 이벤트 & 이번 재시도에서 실패
         OutboxEvent outboxEvent3 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
             {"orderId": 3}
         """);
-        outboxEvent3.setAttemptCount(4);
-        outboxEvent3.setLastFailedAt(evaluationTime.minusSeconds(10*60));
+        outboxEvent3.setAttemptCount(5);
+        outboxEvent3.setLastFailedAt(evaluationTime.minusSeconds(10*60+10));
         outboxEvent3.setCreatedAt(createdTime);
 
         outboxEventJpaRepository.save(outboxEvent1);
@@ -148,7 +148,9 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         assertThat(oe1.getStatus()).isEqualTo("FAILED");
         assertThat(oe2.getStatus()).isEqualTo("PROCESSED");
         assertThat(oe3.getStatus()).isEqualTo("PENDING");
-        assertThat(oe3.getAttemptCount()).isEqualTo(5);
+        assertThat(oe1.getAttemptCount()).isEqualTo(7);
+        assertThat(oe2.getAttemptCount()).isEqualTo(7);
+        assertThat(oe3.getAttemptCount()).isEqualTo(6);
     }
 
 }
