@@ -153,4 +153,46 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         assertThat(oe3.getAttemptCount()).isEqualTo(6);
     }
 
+    @Test
+    @Transactional
+    void 재시도를_중단_기준을_확인한다() {
+        // given
+        LocalDateTime evaluationTime = LocalDateTime.of(2026, 11, 18, 20, 06);
+        LocalDateTime lastFailedAt = evaluationTime.minusSeconds(10*60+10);
+        LocalDateTime createdTime = evaluationTime.minusHours(1);
+
+        // 전체 시도 횟수가 7번째이면서 상태가 PENDING인 이벤트 (로직상 불가능한 상태의 이벤트 가정)
+        OutboxEvent outboxEvent1 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
+            {"orderId": 1}
+        """);
+        outboxEvent1.setAttemptCount(7);
+        outboxEvent1.setStatus("PENDING");
+        outboxEvent1.setLastFailedAt(lastFailedAt);
+        outboxEvent1.setCreatedAt(createdTime);
+        // 상태가 FAILED이면서 전체 시도 횟수가 4번째인 이벤트 (로직상 불가능한 상태의 이벤트 가정)
+        OutboxEvent outboxEvent2 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
+            {"orderId": 2}
+        """);
+        outboxEvent2.setAttemptCount(4);
+        outboxEvent2.setStatus("FAILED");
+        outboxEvent2.setLastFailedAt(lastFailedAt);
+        outboxEvent2.setCreatedAt(createdTime);
+
+        outboxEventJpaRepository.save(outboxEvent1);
+        outboxEventJpaRepository.save(outboxEvent2);
+
+        // when
+        sut.processPendingEvents(evaluationTime);
+
+        em.flush();
+        em.clear();
+
+        // then
+        OutboxEvent oe1 = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
+        OutboxEvent oe2 = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
+        assertThat(oe1.getAttemptCount()).isEqualTo(7);
+        assertThat(oe1.getStatus()).isEqualTo("FAILED");
+        assertThat(oe2.getAttemptCount()).isEqualTo(4);
+    }
+
 }

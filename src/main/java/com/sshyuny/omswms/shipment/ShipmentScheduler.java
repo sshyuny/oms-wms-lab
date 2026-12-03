@@ -38,8 +38,14 @@ public class ShipmentScheduler {
         
         for (OutboxEvent event : shipmentCreationEvents) {
             LocalDateTime lastFailedAt = event.getLastFailedAt();
+
             if (lastFailedAt != null && lastFailedAt.isAfter(evaluationTime.minusMinutes(10)))
                 continue;
+            if (event.getAttemptCount() > MAX_ATTEMPTS) {
+                event.setStatus("FAILED");
+                outboxEventJpaRepository.save(event);
+                continue;
+            }
 
             String payload = event.getPayload();
             ShipmentCreation shipmentCreation = mapper.readValue(payload, ShipmentCreation.class);
