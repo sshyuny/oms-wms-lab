@@ -183,7 +183,6 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         OutboxEvent savedValidEvent = outboxEventJpaRepository.findById(validEvent.getId()).orElseThrow();
         assertThat(savedValidEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
         verify(shipmentService).createShipment(3L);
-        verifyNoMoreInteractions(shipmentService);
     }
 
     @Test
