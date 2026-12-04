@@ -46,6 +46,10 @@ public class ShipmentService {
         return ShipmentResponse.from(shipment);
     }
 
+    public Boolean hasShipmentOf(Long orderId) {
+        return shipmentJpaRepository.findByOrderId(orderId).isPresent();
+    }
+
     @Transactional
     public ShipmentResponse startPicking(Long id) {
         Shipment shipment = getShipmentEntity(id);

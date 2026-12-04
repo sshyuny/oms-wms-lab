@@ -66,6 +66,13 @@ public class ShipmentScheduler {
                 continue;
             }
 
+            // 이미 출고 생성이 되어있을 경우
+            if (shipmentService.hasShipmentOf(orderId)) {
+                event.setStatus(OutboxEventStatus.ALREADY_PROCESSED);
+                event.setProcessedAt(LocalDateTime.now());
+                continue;
+            }
+
             try {
                 shipmentService.createShipment(orderId);
             } catch (Exception e) {
