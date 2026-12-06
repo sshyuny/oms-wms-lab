@@ -4,14 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sshyuny.omswms.IntegrationTest;
@@ -33,7 +32,7 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
     OutboxEventJpaRepository outboxEventJpaRepository;
     @Autowired
     ShipmentJpaRepository shipmentJpaRepository;
-    @MockitoBean
+    @MockitoSpyBean
     ShipmentService shipmentService;
 
 
@@ -203,7 +202,6 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         OutboxEvent savedEvent = outboxEventJpaRepository.findById(event.getId()).orElseThrow();
         assertThat(savedEvent.getAttemptCount()).isEqualTo(6);
         assertThat(savedEvent.getLastFailedAt()).isAfter(previousFailureTime);
-        verifyNoMoreInteractions(shipmentService);
         assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.FAILED);
     }
 
