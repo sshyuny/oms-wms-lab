@@ -48,7 +48,6 @@ public class ShipmentService {
             return;
         if (event.getAttemptCount() >= MAX_ATTEMPTS) {
             event.setStatus(OutboxEventStatus.FAILED);
-            outboxEventJpaRepository.save(event);
             return;
         }
         if (!event.getStatus().equals(OutboxEventStatus.PENDING))
@@ -67,7 +66,6 @@ public class ShipmentService {
                 event.setStatus(OutboxEventStatus.FAILED);
             }
             event.setLastFailedAt(LocalDateTime.now());
-            outboxEventJpaRepository.save(event);
             log.error("출고 생성 이벤트 페이로드 JSON 파싱 중 실패: eventId={}", event.getId(), e);
             return;
         }
@@ -76,8 +74,7 @@ public class ShipmentService {
         if (hasShipmentOf(orderId)) {
             event.setStatus(OutboxEventStatus.ALREADY_PROCESSED);
             event.setProcessedAt(LocalDateTime.now());
-            // outboxEventJpaRepository.save(event);
-            // log.warn("출고 생성 이벤트 - 이미 출고가 생성되어있음: eventId={}, orderId={}", event.getId(), orderId);
+            log.warn("출고 생성 이벤트 - 이미 출고가 생성되어있음: eventId={}, orderId={}", event.getId(), orderId);
             return;
         }
 
@@ -88,14 +85,12 @@ public class ShipmentService {
                 event.setStatus(OutboxEventStatus.FAILED);
             }
             event.setLastFailedAt(LocalDateTime.now());
-            outboxEventJpaRepository.save(event);
             log.error("출고 생성 이벤트 처리 실패: eventId={}, orderId={}", event.getId(), orderId, e);
             return;
         }
 
         event.setStatus(OutboxEventStatus.PROCESSED);
         event.setProcessedAt(LocalDateTime.now());
-        outboxEventJpaRepository.save(event);
     }
 
     @Transactional
