@@ -41,7 +41,7 @@ public class ShipmentService {
     @Transactional
     public void createShipmentFromEvent(Long eventId, LocalDateTime evaluationTime) {
 
-        OutboxEvent event = outboxEventJpaRepository.findById(eventId).orElseThrow();
+        OutboxEvent event = outboxEventJpaRepository.findByIdWithLock(eventId).orElseThrow();
         LocalDateTime lastFailedAt = event.getLastFailedAt();
 
         if (lastFailedAt != null && lastFailedAt.isAfter(evaluationTime.minusMinutes(10)))

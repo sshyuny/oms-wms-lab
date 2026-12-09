@@ -93,4 +93,9 @@ public abstract class IntegrationTest {
                 .getContentAsString(StandardCharsets.UTF_8);
         return JsonPath.parse(response).read("$.id", Long.class);
     }
+
+    protected Long countShipmentOf(Long orderId) {
+        return jdbcTemplate.queryForObject(
+            "select count(*) from shipment where order_id = ?", Long.class, orderId);
+    }
 }
