@@ -169,6 +169,8 @@ CREATE TABLE outbox_event (
 - `FAILED` 전환 전에 시작한 시도의 실패가 이후에 반영되면 `FAILED`를 유지하고 `attempt_count`를 1 증가시킨다. 이 경우 횟수는 6을 넘을 수 있다.
 - `FAILED` 전환 전에 시작한 시도가 성공하면 `PROCESSED`로 전환하고 그 성공도 `attempt_count`에 반영한다.
 - `PROCESSED`가 저장된 이후에 도착한 중복·실패 결과는 상태, `processedAt`, `attempt_count`를 갱신하지 않는다.
+- 동시 실행 중 한 이벤트의 처리에서 예외가 발생해도 같은 실행의 나머지 이벤트는 계속 처리한다(5-1 정책과 동일).
+- 경합으로 인한 실패는 예상된 상황으로 보고 낮은 로그 수준으로 남긴다.
 
 **검증할 케이스**
 
