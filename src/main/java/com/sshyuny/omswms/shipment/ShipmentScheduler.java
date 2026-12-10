@@ -35,7 +35,11 @@ public class ShipmentScheduler {
         
         for (OutboxEvent event : shipmentCreationEvents) {
 
-            shipmentService.createShipmentFromEvent(event.getId(), evaluationTime);
+            try {
+                shipmentService.createShipmentFromEvent(event.getId(), evaluationTime);
+            } catch (Exception e) {
+                log.error("출고 생성 이벤트 처리 도중 오류 발생: eventId={}", event.getId(), e);
+            }
         }
     }
 

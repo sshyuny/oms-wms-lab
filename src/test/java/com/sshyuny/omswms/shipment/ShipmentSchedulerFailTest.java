@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -245,6 +246,39 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         assertThat(oe1.getAttemptCount()).isEqualTo(6);
         assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.FAILED);
         assertThat(oe2.getAttemptCount()).isEqualTo(4);
+    }
+
+    @Test
+    void 한_이벤트의_실패가_다른_이벤트에_영향을_미치지_않는다() {
+        // given
+        Long orderId1 = 1L;
+        Long orderId2 = 2L;
+        LocalDateTime createdTime = LocalDateTime.of(2026, 11, 18, 20, 06);
+
+        OutboxEvent event1 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
+            {"orderId": %d}
+        """.formatted(orderId1));
+        event1.setStatus(OutboxEventStatus.PENDING);
+        event1.setCreatedAt(createdTime);
+        OutboxEvent event2 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
+            {"orderId": %d}
+        """.formatted(orderId2));
+        event2.setStatus(OutboxEventStatus.PENDING);
+        event2.setCreatedAt(createdTime);
+        outboxEventJpaRepository.saveAll(List.of(event1, event2));
+
+        createShipment(orderId1);
+        when(shipmentService.hasShipmentOf(orderId1)).thenReturn(false);
+
+        // when
+        sut.run();
+
+        // then
+        OutboxEvent oe1 = outboxEventJpaRepository.findById(event1.getId()).get();
+        OutboxEvent oe2 = outboxEventJpaRepository.findById(event2.getId()).get();
+        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
+        assertThat(oe2.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
+        assertThat(oe2.getProcessedAt()).isNotNull();
     }
 
 }
