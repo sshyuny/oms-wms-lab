@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.sshyuny.omswms.shipment.ShipmentService;
+
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,19 +20,22 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultMatcher;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.scheduling.enabled=false")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public abstract class IntegrationTest {
 
     private static final List<String> TABLES = List.of(
-            "product", "stock", "coupon", "orders", "order_line", "payment", "shipment");
+            "product", "stock", "coupon", "orders", "order_line", "payment", "shipment", "outbox_event");
 
     @Autowired
     protected MockMvc mockMvc;
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    ShipmentService shipmentService;
 
     @BeforeEach
     void cleanUpDatabase() {
@@ -76,6 +81,10 @@ public abstract class IntegrationTest {
         return JsonPath.parse(response).read("$.pgTransactionId", String.class);
     }
 
+    protected void createShipment(Long orderId) {
+        shipmentService.createShipment(orderId);
+    }
+
     protected Long shipmentIdOf(Long orderId) throws Exception {
         String response = mockMvc.perform(get("/api/shipments").param("orderId", String.valueOf(orderId)))
                 .andExpect(status().isOk())
@@ -83,5 +92,10 @@ public abstract class IntegrationTest {
                 .getResponse()
                 .getContentAsString(StandardCharsets.UTF_8);
         return JsonPath.parse(response).read("$.id", Long.class);
+    }
+
+    protected Long countShipmentOf(Long orderId) {
+        return jdbcTemplate.queryForObject(
+            "select count(*) from shipment where order_id = ?", Long.class, orderId);
     }
 }

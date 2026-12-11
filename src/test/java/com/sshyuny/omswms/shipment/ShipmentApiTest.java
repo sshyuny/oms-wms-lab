@@ -16,6 +16,7 @@ class ShipmentApiTest extends IntegrationTest {
         setStock(productId, 10);
         Long orderId = createOrder(productId, 1);
         pay(orderId);
+        createShipment(orderId);
         Long shipmentId = shipmentIdOf(orderId);
 
         mockMvc.perform(post("/api/shipments/{id}/picking", shipmentId))

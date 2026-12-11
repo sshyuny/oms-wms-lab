@@ -39,6 +39,7 @@ class OrderCancelApiTest extends IntegrationTest {
         setStock(productId, 10);
         Long orderId = createOrder(productId, 3);
         String pgTransactionId = pay(orderId);
+        createShipment(orderId);
 
         mockMvc.perform(post("/api/orders/{id}/cancel", orderId))
                 .andExpect(status().isOk())
