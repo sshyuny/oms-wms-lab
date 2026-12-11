@@ -46,12 +46,12 @@ public class ShipmentService {
 
         if (lastFailedAt != null && lastFailedAt.isAfter(evaluationTime.minusMinutes(10)))
             return;
+        if (!event.getStatus().equals(OutboxEventStatus.PENDING))
+            return;
         if (event.getAttemptCount() >= MAX_ATTEMPTS) {
             event.setStatus(OutboxEventStatus.FAILED);
             return;
         }
-        if (!event.getStatus().equals(OutboxEventStatus.PENDING))
-            return;
 
         // 이번 시도 횟수 반영
         event.setAttemptCount(event.getAttemptCount() + 1);
