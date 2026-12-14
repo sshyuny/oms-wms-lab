@@ -60,7 +60,7 @@ public class ShipmentSchedulerConcurrencyTest extends IntegrationTest {
     }
 
     @Test
-    void 성공한_이벤트는_변경_없이_지나간다() throws InterruptedException, ExecutionException {
+    void 동시에_처리해도_여섯_번째_시도에_성공한_이벤트는_PROCESSED를_유지한다() throws InterruptedException, ExecutionException {
         // given
         Long orderId = 1L;
         int attemptCount = 5;

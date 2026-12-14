@@ -29,19 +29,19 @@ public class ShipmentSchedulerTest extends IntegrationTest {
 
     @Transactional
     @Test
-    void PENDING_상태의_출고_생성_이벤트를_처리한다() {
+    void PENDING_상태의_출고_생성_요청만_처리한다() {
         // given
-        OutboxEvent outboxEvent1 = createShipmentEvent(1L);
-        OutboxEvent outboxEvent2 = createShipmentEvent(2L);
-        outboxEvent2.setStatus(OutboxEventStatus.PROCESSED);
-        LocalDateTime givenTime = LocalDateTime.of(2026, 11, 14, 13, 44);
-        outboxEvent2.setProcessedAt(givenTime);
-        OutboxEvent outboxEvent3 = createShipmentEvent(3L);
-        outboxEvent3.setEventType("TEST");
+        OutboxEvent pendingRequest = createShipmentEvent(1L);
+        OutboxEvent processedRequest = createShipmentEvent(2L);
+        processedRequest.setStatus(OutboxEventStatus.PROCESSED);
+        LocalDateTime originalProcessedAt = LocalDateTime.of(2026, 11, 14, 13, 44);
+        processedRequest.setProcessedAt(originalProcessedAt);
+        OutboxEvent unrelatedEvent = createShipmentEvent(3L);
+        unrelatedEvent.setEventType("TEST");
 
-        outboxEventJpaRepository.save(outboxEvent1);
-        outboxEventJpaRepository.save(outboxEvent2);
-        outboxEventJpaRepository.save(outboxEvent3);
+        outboxEventJpaRepository.save(pendingRequest);
+        outboxEventJpaRepository.save(processedRequest);
+        outboxEventJpaRepository.save(unrelatedEvent);
 
         // when
         sut.run();
@@ -50,23 +50,23 @@ public class ShipmentSchedulerTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent newlyProcessedEvent = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
-        OutboxEvent previouslyProcessedEvent = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
-        OutboxEvent otherTypeEvent = outboxEventJpaRepository.findById(outboxEvent3.getId()).get();
+        OutboxEvent newlyProcessedEvent = outboxEventJpaRepository.findById(pendingRequest.getId()).get();
+        OutboxEvent previouslyProcessedEvent = outboxEventJpaRepository.findById(processedRequest.getId()).get();
+        OutboxEvent otherTypeEvent = outboxEventJpaRepository.findById(unrelatedEvent.getId()).get();
 
         assertThat(newlyProcessedEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
         assertThat(newlyProcessedEvent.getProcessedAt()).isNotNull();
-        assertThat(previouslyProcessedEvent.getProcessedAt()).isEqualTo(givenTime);
+        assertThat(previouslyProcessedEvent.getProcessedAt()).isEqualTo(originalProcessedAt);
         assertThat(otherTypeEvent.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
         assertThat(otherTypeEvent.getProcessedAt()).isNull();
 
-        Shipment shipment1 = shipmentJpaRepository.findByOrderId(1L).get();
-        boolean isShipment2Empty = shipmentJpaRepository.findByOrderId(2L).isEmpty();
-        boolean isShipment3Empty = shipmentJpaRepository.findByOrderId(3L).isEmpty();
+        Shipment createdShipment = shipmentJpaRepository.findByOrderId(1L).get();
+        boolean noShipmentForProcessedRequest = shipmentJpaRepository.findByOrderId(2L).isEmpty();
+        boolean noShipmentForUnrelatedEvent = shipmentJpaRepository.findByOrderId(3L).isEmpty();
 
-        assertThat(shipment1.getStatus()).isEqualTo(ShipmentStatus.READY);
-        assertThat(isShipment2Empty).isTrue();
-        assertThat(isShipment3Empty).isTrue();
+        assertThat(createdShipment.getStatus()).isEqualTo(ShipmentStatus.READY);
+        assertThat(noShipmentForProcessedRequest).isTrue();
+        assertThat(noShipmentForUnrelatedEvent).isTrue();
     }
 
 }

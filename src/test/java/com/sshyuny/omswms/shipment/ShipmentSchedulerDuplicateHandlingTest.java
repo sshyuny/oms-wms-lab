@@ -27,16 +27,16 @@ public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
 
     @Test
     @Transactional
-    void 이미_출고가_있지만_PENDING상태의_주문일때() throws Exception {
+    void 이미_출고가_있으면_PENDING_이벤트를_ALREADY_PROCESSED로_변경한다() throws Exception {
         // given
         Long orderId = 1L;
         createShipment(orderId);
 
-        OutboxEvent alreadyProcessed = createShipmentEvent(orderId);
-        alreadyProcessed.setStatus(OutboxEventStatus.PENDING);
-        alreadyProcessed.setAttemptCount(1);
-        alreadyProcessed.setProcessedAt(null);
-        outboxEventJpaRepository.save(alreadyProcessed);
+        OutboxEvent pendingEvent = createShipmentEvent(orderId);
+        pendingEvent.setStatus(OutboxEventStatus.PENDING);
+        pendingEvent.setAttemptCount(1);
+        pendingEvent.setProcessedAt(null);
+        outboxEventJpaRepository.save(pendingEvent);
 
         // when
         sut.run();
@@ -45,7 +45,7 @@ public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent savedEvent = outboxEventJpaRepository.findById(alreadyProcessed.getId()).get();
+        OutboxEvent savedEvent = outboxEventJpaRepository.findById(pendingEvent.getId()).get();
         assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.ALREADY_PROCESSED);
         assertThat(savedEvent.getAttemptCount()).isEqualTo(2);
         assertThat(savedEvent.getProcessedAt()).isNotNull();
