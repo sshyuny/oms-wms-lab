@@ -55,15 +55,15 @@ public class ShipmentSchedulerTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent oe1 = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
-        OutboxEvent oe2 = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
-        OutboxEvent oe3 = outboxEventJpaRepository.findById(outboxEvent3.getId()).get();
+        OutboxEvent newlyProcessedEvent = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
+        OutboxEvent previouslyProcessedEvent = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
+        OutboxEvent otherTypeEvent = outboxEventJpaRepository.findById(outboxEvent3.getId()).get();
 
-        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
-        assertThat(oe1.getProcessedAt()).isNotNull();
-        assertThat(oe2.getProcessedAt()).isEqualTo(givenTime);
-        assertThat(oe3.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
-        assertThat(oe3.getProcessedAt()).isNull();
+        assertThat(newlyProcessedEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
+        assertThat(newlyProcessedEvent.getProcessedAt()).isNotNull();
+        assertThat(previouslyProcessedEvent.getProcessedAt()).isEqualTo(givenTime);
+        assertThat(otherTypeEvent.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
+        assertThat(otherTypeEvent.getProcessedAt()).isNull();
 
         Shipment shipment1 = shipmentJpaRepository.findByOrderId(1L).get();
         boolean isShipment2Empty = shipmentJpaRepository.findByOrderId(2L).isEmpty();

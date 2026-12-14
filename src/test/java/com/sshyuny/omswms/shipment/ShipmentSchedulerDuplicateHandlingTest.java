@@ -46,10 +46,10 @@ public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent oe1 = outboxEventJpaRepository.findById(alreadyProcessed.getId()).get();
-        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.ALREADY_PROCESSED);
-        assertThat(oe1.getAttemptCount()).isEqualTo(2);
-        assertThat(oe1.getProcessedAt()).isNotNull();
+        OutboxEvent savedEvent = outboxEventJpaRepository.findById(alreadyProcessed.getId()).get();
+        assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.ALREADY_PROCESSED);
+        assertThat(savedEvent.getAttemptCount()).isEqualTo(2);
+        assertThat(savedEvent.getProcessedAt()).isNotNull();
 
         Shipment shipment = shipmentJpaRepository.findByOrderId(orderId).get(); // 하나의 출고만 생성됐는지 확인
         assertThat(shipment.getStatus()).isEqualTo(ShipmentStatus.READY); // 출고에 이상이 없는지 확인
@@ -78,10 +78,10 @@ public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent oe1 = outboxEventJpaRepository.findById(alreadyProcessed.getId()).get();
-        assertThat(oe1.getAttemptCount()).isEqualTo(attemptCount);
-        assertThat(oe1.getProcessedAt()).isEqualTo(processedTime);
-        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.ALREADY_PROCESSED);
+        OutboxEvent savedEvent = outboxEventJpaRepository.findById(alreadyProcessed.getId()).get();
+        assertThat(savedEvent.getAttemptCount()).isEqualTo(attemptCount);
+        assertThat(savedEvent.getProcessedAt()).isEqualTo(processedTime);
+        assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.ALREADY_PROCESSED);
     }
 
 }

@@ -57,9 +57,9 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent oe1 = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
-        assertThat(oe1.getLastFailedAt()).isNotNull();
-        assertThat(oe1.getAttemptCount()).isEqualTo(1);
+        OutboxEvent savedEvent = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
+        assertThat(savedEvent.getLastFailedAt()).isNotNull();
+        assertThat(savedEvent.getAttemptCount()).isEqualTo(1);
     }
 
     @Test
@@ -94,10 +94,10 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent oe1 = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
-        OutboxEvent oe2 = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
-        assertThat(oe1.getAttemptCount()).isEqualTo(2);
-        assertThat(oe2.getAttemptCount()).isEqualTo(1);
+        OutboxEvent eventAtRetryBoundary = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
+        OutboxEvent eventBeforeRetryBoundary = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
+        assertThat(eventAtRetryBoundary.getAttemptCount()).isEqualTo(2);
+        assertThat(eventBeforeRetryBoundary.getAttemptCount()).isEqualTo(1);
     }
 
     @Test 
@@ -146,15 +146,15 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent oe1 = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
-        OutboxEvent oe2 = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
-        OutboxEvent oe3 = outboxEventJpaRepository.findById(outboxEvent3.getId()).get();
-        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.FAILED);
-        assertThat(oe2.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
-        assertThat(oe3.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
-        assertThat(oe1.getAttemptCount()).isEqualTo(6);
-        assertThat(oe2.getAttemptCount()).isEqualTo(6);
-        assertThat(oe3.getAttemptCount()).isEqualTo(5);
+        OutboxEvent failedOnSixthAttempt = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
+        OutboxEvent succeededOnSixthAttempt = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
+        OutboxEvent failedOnFifthAttempt = outboxEventJpaRepository.findById(outboxEvent3.getId()).get();
+        assertThat(failedOnSixthAttempt.getStatus()).isEqualTo(OutboxEventStatus.FAILED);
+        assertThat(succeededOnSixthAttempt.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
+        assertThat(failedOnFifthAttempt.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
+        assertThat(failedOnSixthAttempt.getAttemptCount()).isEqualTo(6);
+        assertThat(succeededOnSixthAttempt.getAttemptCount()).isEqualTo(6);
+        assertThat(failedOnFifthAttempt.getAttemptCount()).isEqualTo(5);
     }
 
     @Test
@@ -241,11 +241,11 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent oe1 = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
-        OutboxEvent oe2 = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
-        assertThat(oe1.getAttemptCount()).isEqualTo(6);
-        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.FAILED);
-        assertThat(oe2.getAttemptCount()).isEqualTo(4);
+        OutboxEvent eventAtAttemptLimit = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
+        OutboxEvent alreadyFailedEvent = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
+        assertThat(eventAtAttemptLimit.getAttemptCount()).isEqualTo(6);
+        assertThat(eventAtAttemptLimit.getStatus()).isEqualTo(OutboxEventStatus.FAILED);
+        assertThat(alreadyFailedEvent.getAttemptCount()).isEqualTo(4);
     }
 
     @Test
@@ -274,11 +274,11 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         sut.run();
 
         // then
-        OutboxEvent oe1 = outboxEventJpaRepository.findById(event1.getId()).get();
-        OutboxEvent oe2 = outboxEventJpaRepository.findById(event2.getId()).get();
-        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
-        assertThat(oe2.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
-        assertThat(oe2.getProcessedAt()).isNotNull();
+        OutboxEvent duplicateShipmentEvent = outboxEventJpaRepository.findById(event1.getId()).get();
+        OutboxEvent validEvent = outboxEventJpaRepository.findById(event2.getId()).get();
+        assertThat(duplicateShipmentEvent.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
+        assertThat(validEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
+        assertThat(validEvent.getProcessedAt()).isNotNull();
     }
 
 }

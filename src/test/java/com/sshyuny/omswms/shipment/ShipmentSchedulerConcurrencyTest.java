@@ -77,9 +77,9 @@ public class ShipmentSchedulerConcurrencyTest extends IntegrationTest {
         }
 
         // then
-        OutboxEvent oe1 = outboxEventJpaRepository.findById(event.getId()).get();
-        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
-        assertThat(oe1.getAttemptCount()).isEqualTo(1);
+        OutboxEvent savedEvent = outboxEventJpaRepository.findById(event.getId()).get();
+        assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
+        assertThat(savedEvent.getAttemptCount()).isEqualTo(1);
 
         Long shipmentCount = countShipmentOf(orderId);
         assertThat(shipmentCount).isEqualTo(1L); // 하나의 출고만 생성됐는지 확인
@@ -139,10 +139,10 @@ public class ShipmentSchedulerConcurrencyTest extends IntegrationTest {
         }
 
         // then
-        OutboxEvent oe1 = outboxEventJpaRepository.findById(event.getId()).get(); 
-        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
-        assertThat(oe1.getAttemptCount()).isEqualTo(attemptCount + 1);
-        assertThat(oe1.getLastFailedAt()).isEqualTo(lastFailedAt);
+        OutboxEvent savedEvent = outboxEventJpaRepository.findById(event.getId()).get();
+        assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
+        assertThat(savedEvent.getAttemptCount()).isEqualTo(attemptCount + 1);
+        assertThat(savedEvent.getLastFailedAt()).isEqualTo(lastFailedAt);
 
         Long shipmentCount = countShipmentOf(orderId);
         assertThat(shipmentCount).isEqualTo(1L); // 하나의 출고만 생성됐는지 확인
