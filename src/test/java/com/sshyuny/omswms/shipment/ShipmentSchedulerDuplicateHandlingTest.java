@@ -1,5 +1,6 @@
 package com.sshyuny.omswms.shipment;
 
+import static com.sshyuny.omswms.shipment.ShipmentEventFixture.createShipmentEvent;
 import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
@@ -31,9 +32,7 @@ public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
         Long orderId = 1L;
         createShipment(orderId);
 
-        OutboxEvent alreadyProcessed = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
-            {"orderId": %d}
-        """.formatted(orderId));
+        OutboxEvent alreadyProcessed = createShipmentEvent(orderId);
         alreadyProcessed.setStatus(OutboxEventStatus.PENDING);
         alreadyProcessed.setAttemptCount(1);
         alreadyProcessed.setProcessedAt(null);
@@ -63,9 +62,7 @@ public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
         int attemptCount = 2;
         LocalDateTime processedTime = LocalDateTime.of(2026, 11, 18, 20, 06);
 
-        OutboxEvent alreadyProcessed = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
-            {"orderId": %d}
-        """.formatted(orderId));
+        OutboxEvent alreadyProcessed = createShipmentEvent(orderId);
         alreadyProcessed.setStatus(OutboxEventStatus.ALREADY_PROCESSED);
         alreadyProcessed.setAttemptCount(attemptCount);
         alreadyProcessed.setProcessedAt(processedTime);

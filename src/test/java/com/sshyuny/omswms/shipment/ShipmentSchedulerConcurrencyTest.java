@@ -1,5 +1,7 @@
 package com.sshyuny.omswms.shipment;
 
+import static com.sshyuny.omswms.shipment.ShipmentEventFixture.createRetryEvent;
+import static com.sshyuny.omswms.shipment.ShipmentEventFixture.createShipmentEvent;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
@@ -35,9 +37,7 @@ public class ShipmentSchedulerConcurrencyTest extends IntegrationTest {
         int attemptCount = 0;
         LocalDateTime createdTime = LocalDateTime.of(2026, 11, 18, 20, 06);
 
-        OutboxEvent event = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
-            {"orderId": %d}
-        """.formatted(orderId));
+        OutboxEvent event = createShipmentEvent(orderId);
         event.setStatus(OutboxEventStatus.PENDING);
         event.setAttemptCount(attemptCount);
         event.setCreatedAt(createdTime);
@@ -67,14 +67,10 @@ public class ShipmentSchedulerConcurrencyTest extends IntegrationTest {
         LocalDateTime createdTime = LocalDateTime.of(2026, 11, 18, 20, 06);
         LocalDateTime lastFailedAt = LocalDateTime.of(2026, 11, 18, 20, 8);
 
-        OutboxEvent event = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
-            {"orderId": %d}
-        """.formatted(orderId));
+        OutboxEvent event = createRetryEvent(orderId, attemptCount, lastFailedAt);
         event.setStatus(OutboxEventStatus.PENDING);
-        event.setAttemptCount(attemptCount);
         event.setCreatedAt(createdTime);
         event.setProcessedAt(null);
-        event.setLastFailedAt(lastFailedAt);
         outboxEventJpaRepository.save(event);
 
         // when

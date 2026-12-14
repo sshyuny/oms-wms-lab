@@ -1,5 +1,6 @@
 package com.sshyuny.omswms.shipment;
 
+import static com.sshyuny.omswms.shipment.ShipmentEventFixture.createShipmentEvent;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
@@ -30,18 +31,12 @@ public class ShipmentSchedulerTest extends IntegrationTest {
     @Test
     void PENDING_상태의_출고_생성_이벤트를_처리한다() {
         // given
-        OutboxEvent outboxEvent1 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
-            {"orderId": 1}
-        """);
-        OutboxEvent outboxEvent2 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
-            {"orderId": 2}
-        """);
+        OutboxEvent outboxEvent1 = createShipmentEvent(1L);
+        OutboxEvent outboxEvent2 = createShipmentEvent(2L);
         outboxEvent2.setStatus(OutboxEventStatus.PROCESSED);
         LocalDateTime givenTime = LocalDateTime.of(2026, 11, 14, 13, 44);
         outboxEvent2.setProcessedAt(givenTime);
-        OutboxEvent outboxEvent3 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
-            {"orderId": 3}
-        """);
+        OutboxEvent outboxEvent3 = createShipmentEvent(3L);
         outboxEvent3.setEventType("TEST");
 
         outboxEventJpaRepository.save(outboxEvent1);
