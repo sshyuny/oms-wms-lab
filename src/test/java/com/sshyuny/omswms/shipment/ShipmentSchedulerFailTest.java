@@ -32,8 +32,6 @@ public class ShipmentSchedulerFailTest extends ShipmentSchedulerTestSupport {
     ShipmentScheduler sut;
     @Autowired
     EntityManager em;
-    @Autowired
-    ShipmentJpaRepository shipmentJpaRepository;
     @MockitoSpyBean
     ShipmentService shipmentService;
 
@@ -182,7 +180,6 @@ public class ShipmentSchedulerFailTest extends ShipmentSchedulerTestSupport {
 
         // 전체 시도 횟수가 6번째이면서 상태가 PENDING인 이벤트 (로직상 불가능한 상태의 이벤트 가정)
         OutboxEvent pendingAtLimit = createRetryEvent(1L, 6, lastFailedAt);
-        pendingAtLimit.setStatus(OutboxEventStatus.PENDING);
         pendingAtLimit.setCreatedAt(createdTime);
         // 상태가 FAILED이면서 전체 시도 횟수가 4번째인 이벤트 (로직상 불가능한 상태의 이벤트 가정)
         OutboxEvent failedBelowLimit = createRetryEvent(2L, 4, lastFailedAt);
@@ -214,10 +211,8 @@ public class ShipmentSchedulerFailTest extends ShipmentSchedulerTestSupport {
         LocalDateTime createdTime = LocalDateTime.of(2026, 11, 18, 20, 06);
 
         OutboxEvent duplicateRequest = createShipmentEvent(existingShipmentOrderId);
-        duplicateRequest.setStatus(OutboxEventStatus.PENDING);
         duplicateRequest.setCreatedAt(createdTime);
         OutboxEvent newRequest = createShipmentEvent(newOrderId);
-        newRequest.setStatus(OutboxEventStatus.PENDING);
         newRequest.setCreatedAt(createdTime);
         outboxEventJpaRepository.saveAll(List.of(duplicateRequest, newRequest));
 

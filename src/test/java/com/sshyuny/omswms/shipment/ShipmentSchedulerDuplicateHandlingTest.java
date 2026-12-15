@@ -29,9 +29,7 @@ public class ShipmentSchedulerDuplicateHandlingTest extends ShipmentSchedulerTes
         createShipment(orderId);
 
         OutboxEvent pendingEvent = createShipmentEvent(orderId);
-        pendingEvent.setStatus(OutboxEventStatus.PENDING);
         pendingEvent.setAttemptCount(1);
-        pendingEvent.setProcessedAt(null);
         outboxEventJpaRepository.save(pendingEvent);
 
         // when
@@ -46,8 +44,8 @@ public class ShipmentSchedulerDuplicateHandlingTest extends ShipmentSchedulerTes
         assertThat(savedEvent.getAttemptCount()).isEqualTo(2);
         assertThat(savedEvent.getProcessedAt()).isNotNull();
 
-        Shipment shipment = shipmentJpaRepository.findByOrderId(orderId).get(); // 하나의 출고만 생성됐는지 확인
-        assertThat(shipment.getStatus()).isEqualTo(ShipmentStatus.READY); // 출고에 이상이 없는지 확인
+        Shipment shipment = shipmentJpaRepository.findByOrderId(orderId).get();
+        assertThat(shipment.getStatus()).isEqualTo(ShipmentStatus.READY);
     }
 
     @Test

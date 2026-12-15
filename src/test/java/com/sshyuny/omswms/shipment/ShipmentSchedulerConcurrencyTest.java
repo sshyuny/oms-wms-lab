@@ -30,14 +30,10 @@ public class ShipmentSchedulerConcurrencyTest extends ShipmentSchedulerTestSuppo
     void 동시에_같은_이벤트를_처리해도_출고는_하나만_생성된다() throws InterruptedException, ExecutionException {
         // given
         Long orderId = 1L;
-        int attemptCount = 0;
         LocalDateTime createdTime = LocalDateTime.of(2026, 11, 18, 20, 06);
 
         OutboxEvent event = createShipmentEvent(orderId);
-        event.setStatus(OutboxEventStatus.PENDING);
-        event.setAttemptCount(attemptCount);
         event.setCreatedAt(createdTime);
-        event.setProcessedAt(null);
         outboxEventJpaRepository.save(event);
 
         // when
@@ -49,10 +45,10 @@ public class ShipmentSchedulerConcurrencyTest extends ShipmentSchedulerTestSuppo
         assertThat(savedEvent.getAttemptCount()).isEqualTo(1);
 
         Long shipmentCount = countShipmentOf(orderId);
-        assertThat(shipmentCount).isEqualTo(1L); // 하나의 출고만 생성됐는지 확인
+        assertThat(shipmentCount).isEqualTo(1L);
 
         Shipment shipment = shipmentJpaRepository.findByOrderId(orderId).get();
-        assertThat(shipment.getStatus()).isEqualTo(ShipmentStatus.READY); // 출고에 이상이 없는지 확인
+        assertThat(shipment.getStatus()).isEqualTo(ShipmentStatus.READY);
     }
 
     @Test
@@ -64,9 +60,7 @@ public class ShipmentSchedulerConcurrencyTest extends ShipmentSchedulerTestSuppo
         LocalDateTime lastFailedAt = LocalDateTime.of(2026, 11, 18, 20, 8);
 
         OutboxEvent event = createRetryEvent(orderId, attemptCount, lastFailedAt);
-        event.setStatus(OutboxEventStatus.PENDING);
         event.setCreatedAt(createdTime);
-        event.setProcessedAt(null);
         outboxEventJpaRepository.save(event);
 
         // when
@@ -79,10 +73,10 @@ public class ShipmentSchedulerConcurrencyTest extends ShipmentSchedulerTestSuppo
         assertThat(savedEvent.getLastFailedAt()).isEqualTo(lastFailedAt);
 
         Long shipmentCount = countShipmentOf(orderId);
-        assertThat(shipmentCount).isEqualTo(1L); // 하나의 출고만 생성됐는지 확인
+        assertThat(shipmentCount).isEqualTo(1L);
 
         Shipment shipment = shipmentJpaRepository.findByOrderId(orderId).get();
-        assertThat(shipment.getStatus()).isEqualTo(ShipmentStatus.READY); // 출고에 이상이 없는지 확인
+        assertThat(shipment.getStatus()).isEqualTo(ShipmentStatus.READY);
     }
 
     private void runSchedulerConcurrently(int threadCount) throws InterruptedException, ExecutionException {
