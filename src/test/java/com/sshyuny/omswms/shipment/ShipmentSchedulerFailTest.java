@@ -12,6 +12,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +24,7 @@ import com.sshyuny.omswms.common.ErrorCode;
 import com.sshyuny.omswms.common.OutboxEvent;
 import com.sshyuny.omswms.common.OutboxEventJpaRepository;
 import com.sshyuny.omswms.common.OutboxEventStatus;
+import com.sshyuny.omswms.warehouse.WarehouseStatus;
 
 import jakarta.persistence.EntityManager;
 
@@ -92,32 +95,27 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         assertThat(eventBeforeRetryBoundary.getAttemptCount()).isEqualTo(1);
     }
 
-    @Test 
+    @ParameterizedTest(name = "기존 {0}회, 창고 {1} → {2}, 누적 {3}회")
+    @CsvSource({
+        "5, SUSPENDED, FAILED,    6",
+        "5, ACTIVE,    PROCESSED, 6",
+        "4, SUSPENDED, PENDING,   5"
+    })
     @Transactional
-    void 재시도에_성공하면_PROCESSED가_되고_여섯_번째까지_실패하면_FAILED가_된다() {
+    void 재시도_횟수와_출고_생성_결과에_따라_이벤트_상태를_갱신한다(
+            int previousAttempts, WarehouseStatus warehouseStatus,
+            OutboxEventStatus expectedStatus, int expectedAttempts) {
         // given
-        willThrow(new BusinessException(ErrorCode.WAREHOUSE_SUSPENDED))
-            .given(shipmentService)
-            .createShipment(1L);
-        willThrow(new BusinessException(ErrorCode.WAREHOUSE_SUSPENDED))
-            .given(shipmentService)
-            .createShipment(3L);
+        Long orderId = 1L;
+        if (warehouseStatus == WarehouseStatus.SUSPENDED) {
+            willThrow(new BusinessException(ErrorCode.WAREHOUSE_SUSPENDED))
+                .given(shipmentService)
+                .createShipment(orderId);
+        }
         LocalDateTime evaluationTime = LocalDateTime.of(2026, 11, 18, 20, 06);
-        LocalDateTime createdTime = evaluationTime.minusHours(1);
-
-        // 전체 시도 횟수가 5번인 이벤트 & 이번 재시도에서 실패
-        OutboxEvent failingFinalAttempt = createRetryEvent(1L, 5, evaluationTime.minusSeconds(10 * 60 + 10));
-        failingFinalAttempt.setCreatedAt(createdTime);
-        // 전체 시도 횟수가 5번인 이벤트 & 이번 재시도에서 성공
-        OutboxEvent successfulFinalAttempt = createRetryEvent(2L, 5, evaluationTime.minusSeconds(10 * 60 + 10));
-        successfulFinalAttempt.setCreatedAt(createdTime);
-        // 전체 시도 횟수가 4번인 이벤트 & 이번 재시도에서 실패
-        OutboxEvent failingFifthAttempt = createRetryEvent(3L, 4, evaluationTime.minusSeconds(10 * 60 + 10));
-        failingFifthAttempt.setCreatedAt(createdTime);
-
-        outboxEventJpaRepository.save(failingFinalAttempt);
-        outboxEventJpaRepository.save(successfulFinalAttempt);
-        outboxEventJpaRepository.save(failingFifthAttempt);
+        OutboxEvent event = createRetryEvent(orderId, previousAttempts, evaluationTime.minusSeconds(10 * 60 + 10));
+        event.setCreatedAt(evaluationTime.minusHours(1));
+        outboxEventJpaRepository.save(event);
 
         // when
         sut.processPendingEvents(evaluationTime);
@@ -126,15 +124,9 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent failedOnSixthAttempt = outboxEventJpaRepository.findById(failingFinalAttempt.getId()).get();
-        OutboxEvent succeededOnSixthAttempt = outboxEventJpaRepository.findById(successfulFinalAttempt.getId()).get();
-        OutboxEvent failedOnFifthAttempt = outboxEventJpaRepository.findById(failingFifthAttempt.getId()).get();
-        assertThat(failedOnSixthAttempt.getStatus()).isEqualTo(OutboxEventStatus.FAILED);
-        assertThat(succeededOnSixthAttempt.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
-        assertThat(failedOnFifthAttempt.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
-        assertThat(failedOnSixthAttempt.getAttemptCount()).isEqualTo(6);
-        assertThat(succeededOnSixthAttempt.getAttemptCount()).isEqualTo(6);
-        assertThat(failedOnFifthAttempt.getAttemptCount()).isEqualTo(5);
+        OutboxEvent savedEvent = outboxEventJpaRepository.findById(event.getId()).get();
+        assertThat(savedEvent.getStatus()).isEqualTo(expectedStatus);
+        assertThat(savedEvent.getAttemptCount()).isEqualTo(expectedAttempts);
     }
 
     @Test
