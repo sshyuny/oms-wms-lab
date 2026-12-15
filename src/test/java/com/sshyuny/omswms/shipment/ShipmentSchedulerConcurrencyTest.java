@@ -16,17 +16,13 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import com.sshyuny.omswms.IntegrationTest;
 import com.sshyuny.omswms.common.OutboxEvent;
-import com.sshyuny.omswms.common.OutboxEventJpaRepository;
 import com.sshyuny.omswms.common.OutboxEventStatus;
 
-public class ShipmentSchedulerConcurrencyTest extends IntegrationTest {
+public class ShipmentSchedulerConcurrencyTest extends ShipmentSchedulerTestSupport {
 
     @Autowired
     ShipmentScheduler sut;
-    @Autowired
-    OutboxEventJpaRepository outboxEventJpaRepository;
     @Autowired
     ShipmentJpaRepository shipmentJpaRepository;
 
@@ -48,7 +44,7 @@ public class ShipmentSchedulerConcurrencyTest extends IntegrationTest {
         runSchedulerConcurrently(10);
 
         // then
-        OutboxEvent savedEvent = outboxEventJpaRepository.findById(event.getId()).get();
+        OutboxEvent savedEvent = findEvent(event.getId());
         assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
         assertThat(savedEvent.getAttemptCount()).isEqualTo(1);
 
@@ -77,7 +73,7 @@ public class ShipmentSchedulerConcurrencyTest extends IntegrationTest {
         runSchedulerConcurrently(10);
 
         // then
-        OutboxEvent savedEvent = outboxEventJpaRepository.findById(event.getId()).get();
+        OutboxEvent savedEvent = findEvent(event.getId());
         assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
         assertThat(savedEvent.getAttemptCount()).isEqualTo(attemptCount + 1);
         assertThat(savedEvent.getLastFailedAt()).isEqualTo(lastFailedAt);

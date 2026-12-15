@@ -7,14 +7,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.sshyuny.omswms.IntegrationTest;
 import com.sshyuny.omswms.common.OutboxEvent;
-import com.sshyuny.omswms.common.OutboxEventJpaRepository;
 import com.sshyuny.omswms.common.OutboxEventStatus;
 
 import jakarta.persistence.EntityManager;
 
-public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
+public class ShipmentSchedulerDuplicateHandlingTest extends ShipmentSchedulerTestSupport {
     
     @Autowired
     ShipmentScheduler sut;
@@ -22,8 +20,6 @@ public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
     ShipmentJpaRepository shipmentJpaRepository;
     @Autowired
     EntityManager em;
-    @Autowired 
-    OutboxEventJpaRepository outboxEventJpaRepository;
 
     @Test
     @Transactional
@@ -45,7 +41,7 @@ public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent savedEvent = outboxEventJpaRepository.findById(pendingEvent.getId()).get();
+        OutboxEvent savedEvent = findEvent(pendingEvent.getId());
         assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.ALREADY_PROCESSED);
         assertThat(savedEvent.getAttemptCount()).isEqualTo(2);
         assertThat(savedEvent.getProcessedAt()).isNotNull();
@@ -75,7 +71,7 @@ public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent savedEvent = outboxEventJpaRepository.findById(alreadyProcessed.getId()).get();
+        OutboxEvent savedEvent = findEvent(alreadyProcessed.getId());
         assertThat(savedEvent.getAttemptCount()).isEqualTo(attemptCount);
         assertThat(savedEvent.getProcessedAt()).isEqualTo(processedTime);
         assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.ALREADY_PROCESSED);

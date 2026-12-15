@@ -18,24 +18,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.sshyuny.omswms.IntegrationTest;
 import com.sshyuny.omswms.common.BusinessException;
 import com.sshyuny.omswms.common.ErrorCode;
 import com.sshyuny.omswms.common.OutboxEvent;
-import com.sshyuny.omswms.common.OutboxEventJpaRepository;
 import com.sshyuny.omswms.common.OutboxEventStatus;
 import com.sshyuny.omswms.warehouse.WarehouseStatus;
 
 import jakarta.persistence.EntityManager;
 
-public class ShipmentSchedulerFailTest extends IntegrationTest {
+public class ShipmentSchedulerFailTest extends ShipmentSchedulerTestSupport {
     
     @Autowired
     ShipmentScheduler sut;
     @Autowired
     EntityManager em;
-    @Autowired 
-    OutboxEventJpaRepository outboxEventJpaRepository;
     @Autowired
     ShipmentJpaRepository shipmentJpaRepository;
     @MockitoSpyBean
@@ -60,7 +56,7 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent savedEvent = outboxEventJpaRepository.findById(event.getId()).get();
+        OutboxEvent savedEvent = findEvent(event.getId());
         assertThat(savedEvent.getLastFailedAt()).isNotNull();
         assertThat(savedEvent.getAttemptCount()).isEqualTo(1);
     }
@@ -89,8 +85,8 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent eventAtRetryBoundary = outboxEventJpaRepository.findById(retryDueEvent.getId()).get();
-        OutboxEvent eventBeforeRetryBoundary = outboxEventJpaRepository.findById(retryWaitingEvent.getId()).get();
+        OutboxEvent eventAtRetryBoundary = findEvent(retryDueEvent.getId());
+        OutboxEvent eventBeforeRetryBoundary = findEvent(retryWaitingEvent.getId());
         assertThat(eventAtRetryBoundary.getAttemptCount()).isEqualTo(2);
         assertThat(eventBeforeRetryBoundary.getAttemptCount()).isEqualTo(1);
     }
@@ -124,7 +120,7 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent savedEvent = outboxEventJpaRepository.findById(event.getId()).get();
+        OutboxEvent savedEvent = findEvent(event.getId());
         assertThat(savedEvent.getStatus()).isEqualTo(expectedStatus);
         assertThat(savedEvent.getAttemptCount()).isEqualTo(expectedAttempts);
     }
@@ -145,12 +141,12 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         em.clear();
 
         for (OutboxEvent failedEvent : List.of(invalidPayload, invalidOrderId)) {
-            OutboxEvent savedEvent = outboxEventJpaRepository.findById(failedEvent.getId()).orElseThrow();
+            OutboxEvent savedEvent = findEvent(failedEvent.getId());
             assertThat(savedEvent.getAttemptCount()).isEqualTo(1);
             assertThat(savedEvent.getLastFailedAt()).isNotNull();
             assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
         }
-        OutboxEvent savedValidEvent = outboxEventJpaRepository.findById(validEvent.getId()).orElseThrow();
+        OutboxEvent savedValidEvent = findEvent(validEvent.getId());
         assertThat(savedValidEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
         verify(shipmentService).createShipment(3L);
     }
@@ -170,7 +166,7 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         em.flush();
         em.clear();
 
-        OutboxEvent savedEvent = outboxEventJpaRepository.findById(event.getId()).orElseThrow();
+        OutboxEvent savedEvent = findEvent(event.getId());
         assertThat(savedEvent.getAttemptCount()).isEqualTo(6);
         assertThat(savedEvent.getLastFailedAt()).isAfter(previousFailureTime);
         assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.FAILED);
@@ -203,8 +199,8 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent eventAtAttemptLimit = outboxEventJpaRepository.findById(pendingAtLimit.getId()).get();
-        OutboxEvent alreadyFailedEvent = outboxEventJpaRepository.findById(failedBelowLimit.getId()).get();
+        OutboxEvent eventAtAttemptLimit = findEvent(pendingAtLimit.getId());
+        OutboxEvent alreadyFailedEvent = findEvent(failedBelowLimit.getId());
         assertThat(eventAtAttemptLimit.getAttemptCount()).isEqualTo(6);
         assertThat(eventAtAttemptLimit.getStatus()).isEqualTo(OutboxEventStatus.FAILED);
         assertThat(alreadyFailedEvent.getAttemptCount()).isEqualTo(4);
@@ -232,8 +228,8 @@ public class ShipmentSchedulerFailTest extends IntegrationTest {
         sut.run();
 
         // then
-        OutboxEvent duplicateShipmentEvent = outboxEventJpaRepository.findById(duplicateRequest.getId()).get();
-        OutboxEvent validEvent = outboxEventJpaRepository.findById(newRequest.getId()).get();
+        OutboxEvent duplicateShipmentEvent = findEvent(duplicateRequest.getId());
+        OutboxEvent validEvent = findEvent(newRequest.getId());
         assertThat(duplicateShipmentEvent.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
         assertThat(validEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
         assertThat(validEvent.getProcessedAt()).isNotNull();

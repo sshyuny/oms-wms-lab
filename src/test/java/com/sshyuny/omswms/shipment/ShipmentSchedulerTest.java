@@ -10,20 +10,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sshyuny.omswms.common.OutboxEvent;
-import com.sshyuny.omswms.common.OutboxEventJpaRepository;
 import com.sshyuny.omswms.common.OutboxEventStatus;
-import com.sshyuny.omswms.IntegrationTest;
 
 import jakarta.persistence.EntityManager;
 
-public class ShipmentSchedulerTest extends IntegrationTest {
+public class ShipmentSchedulerTest extends ShipmentSchedulerTestSupport {
 
     @Autowired
     ShipmentScheduler sut;
     @Autowired
     EntityManager em;
-    @Autowired 
-    OutboxEventJpaRepository outboxEventJpaRepository;
     @Autowired
     ShipmentJpaRepository shipmentJpaRepository;
 
@@ -50,9 +46,9 @@ public class ShipmentSchedulerTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent newlyProcessedEvent = outboxEventJpaRepository.findById(pendingRequest.getId()).get();
-        OutboxEvent previouslyProcessedEvent = outboxEventJpaRepository.findById(processedRequest.getId()).get();
-        OutboxEvent otherTypeEvent = outboxEventJpaRepository.findById(unrelatedEvent.getId()).get();
+        OutboxEvent newlyProcessedEvent = findEvent(pendingRequest.getId());
+        OutboxEvent previouslyProcessedEvent = findEvent(processedRequest.getId());
+        OutboxEvent otherTypeEvent = findEvent(unrelatedEvent.getId());
 
         assertThat(newlyProcessedEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
         assertThat(newlyProcessedEvent.getProcessedAt()).isNotNull();
