@@ -73,8 +73,15 @@ payload 변환 실패 `catch`(64–71행)와 출고 생성 실패 `catch`(83–9
 - 1번 적용 (2026-12-16): 두 `catch`의 "한도 도달 시 `FAILED` + 실패 시각 기록"을 엔티티 `recordFailure(failedAt, maxAttempts)` 하나로 합쳤다(A 서비스 private 메서드 대신 B 엔티티 메서드 선택, C 결정과 일관). 로그는 호출부에 남겼다. `./gradlew test --rerun-tasks` 전체 46개 통과.
 - 정책 상수 이동 (2026-12-16): `MAX_ATTEMPTS`(6)와 `RETRY_INTERVAL`(10분)을 서비스에서 `OutboxEvent`의 package-private 상수로 옮겼다. 메서드는 `isWaitingRetry(evaluationTime)`, `hasReachedLimit()`, `recordFailure(failedAt)`로 인자가 줄었고 서비스는 정책 값을 보지 않는다. 공용 엔티티라 모든 이벤트 타입이 같은 정책을 따르게 되는 점은 감수했다. 두 번째 이벤트 타입이 생기면 타입별 정책(이벤트 타입 enum 등)으로 옮기는 것을 검토한다. 스케줄러 테스트는 6회·10분을 숫자로 고정하고 있어 값이 바뀌면 그쪽에서 걸린다. `./gradlew test --rerun-tasks` 전체 46개 통과.
 - 3번(가드절 추출)은 C 적용으로 조건이 메서드 이름으로 읽히게 되어 효과가 작다. 진행 여부 미정.
-- 4·5번 적용 (2026-12-16): payload 해석을 서비스 private 메서드 `parseOrderId(payload)`로 추출했다(형식이 출고 이벤트 전용이라 엔티티가 아닌 서비스에 둠). `ShipmentCreation` record는 스케줄러 내부에서 `shipment` 패키지의 독립 파일(package-private)로 옮겨 서비스 → 스케줄러 역방향 의존을 없앴다(중첩 record 대신 독립 파일 선택). 이름과 `String orderId` 타입은 유지했다. `./gradlew test --rerun-tasks` 전체 46개 통과.
-- 남은 항목: 3번(보류), 5번 중 발행 측(`ShipmentEventRepository`)을 `ShipmentCreation`·주입 `ObjectMapper`로 맞추기와 `orderId` 타입 변경(동작 변경 가능), 9번. 1·2·4번과 5번 record 위치는 해소됐다.
+- 4·5번 적용 (2026-12-16): payload 해석을 서비스 private 메서드 `parseOrderId(payload)`로 추출했다(형식이 출고 이벤트 전용이라 엔티티가 아닌 서비스에 둠). `ShipmentCreation` record는 스케줄러 내부에서 `shipment` 패키지의 독립 파일(package-private)로 옮겨 서비스 → 스케줄러 역방향 의존을 없앴다(중첩 record 대신 독립 파일 선택, 이후 발행 측 정렬에서 `ShipmentEventRepository` 중첩 record로 다시 옮김). 이름과 `String orderId` 타입은 유지했다. `./gradlew test --rerun-tasks` 전체 46개 통과.
+- 5번 순서 결정 (2026-12-16): 발행 측을 먼저 `String orderId` record로 바꾸면 저장 payload가 `{"orderId": "1"}`(문자열)로 바뀐다. 3단계 형식 `{"orderId": 1}`을 지키기 위해 타입 변경 → 발행 측 정렬 순서로 진행한다.
+- 5번 타입 변경 (2026-12-16): `ShipmentCreation.orderId`를 `Long`으로 바꾸고 `Long.valueOf`를 없앴다. 먼저 경계 입력의 현재 동작을 테스트로 고정했다(`ShipmentSchedulerFailTest`: `{"orderId": null}`, `{}`, `{"orderId": 1.5}` → 출고 없이 실패 기록 / `ShipmentSchedulerTest`: `{"orderId": "12"}` → 출고 생성). 타입만 바꾸면 null·빈 객체는 `orderId = null`로, `1.5`는 1로 잘려 통과하는 것을 확인했다(Jackson 3.1.5). 현재 동작을 유지하려고 `parseOrderId`에서 null이면 예외를 던지고, 이 해석에서만 `DeserializationFeature.ACCEPT_FLOAT_AS_INT`를 끈다. 숫자 문자열 `"12"`는 Jackson 기본 변환으로 계속 성공한다. `./gradlew test --rerun-tasks` 전체 50개 통과.
+- 5번 발행 측 정렬 (2026-12-16):
+  - payload 쓰기·읽기를 `ShipmentEventRepository`에 모았다. `ShipmentCreation`은 이 클래스의 private 중첩 record로 옮겼다(4·5번에서 만든 독립 파일은 삭제). payload 형식은 리포지토리만 안다. private 중첩 record도 Jackson 직렬화·역직렬화가 동작함을 테스트로 확인했다.
+  - null 검사는 서비스의 `try` 안에 둔다(`readOrderId`가 null을 돌려주면 예외 → 기존 실패 기록 경로). compact constructor로 record에 두는 안을 시도했다가 되돌렸다. 발행은 `Map.of` + `new ObjectMapper()` 대신 주입 `ObjectMapper`로 `ShipmentCreation`을 직렬화하고, 읽기는 `readOrderId(payload)`(소수 거부 설정 포함)로 옮겼다. 서비스는 Jackson에 의존하지 않는다. `ShipmentEventRepository`에 `@Transactional` 메서드가 있어 프록시로 호출되므로 `readOrderId`는 public으로 두었다.
+  - 변경 전에 `ShipmentEventRepositoryTest`로 저장 payload가 `{"orderId": 1}`(정수)인지 고정했고, 기록한 payload를 다시 읽으면 같은 주문 ID가 나오는지 검증했다. `./gradlew test --rerun-tasks` 전체 52개 통과.
+  - 이름 참고: `ShipmentEventRepository`가 payload 해석까지 맡게 되어 "리포지토리"보다 넓은 역할이 됐다. 이름 변경은 하지 않았다.
+- 남은 항목: 3번(보류), 9번. 1·2·4·5번은 해소됐다.
 
 ## 7. 시각 획득 일원화 — 정책 확인 필요
 

@@ -13,7 +13,6 @@ import com.sshyuny.omswms.warehouse.WarehouseStatus;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -29,8 +28,7 @@ public class ShipmentService {
     private final WarehouseRepository warehouseRepository;
     private final OrderRepository orderRepository;
     private final OutboxEventJpaRepository outboxEventJpaRepository;
-
-    private final ObjectMapper mapper;
+    private final ShipmentEventRepository shipmentEventRepository;
 
     @Value("${app.default-warehouse-id}")
     private Long defaultWarehouseId;
@@ -54,7 +52,10 @@ public class ShipmentService {
 
         Long orderId;
         try {
-            orderId = parseOrderId(event.getPayload());
+            orderId = shipmentEventRepository.readOrderId(event.getPayload());
+            if (orderId == null) {
+                throw new IllegalArgumentException("출고 생성 이벤트 payload에 주문 ID가 없음");
+            }
         } catch (Exception e) {
             event.recordFailure(LocalDateTime.now());
             log.error("출고 생성 이벤트 페이로드 JSON 파싱 중 실패: eventId={}", event.getId(), e);
@@ -77,11 +78,6 @@ public class ShipmentService {
         }
 
         event.markProcessed(LocalDateTime.now());
-    }
-
-    private Long parseOrderId(String payload) {
-        ShipmentCreation shipmentCreation = mapper.readValue(payload, ShipmentCreation.class);
-        return Long.valueOf(shipmentCreation.orderId());
     }
 
     @Transactional

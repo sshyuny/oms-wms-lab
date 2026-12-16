@@ -65,4 +65,25 @@ public class ShipmentSchedulerTest extends ShipmentSchedulerTestSupport {
         assertThat(noShipmentForUnrelatedEvent).isTrue();
     }
 
+    @Transactional
+    @Test
+    void 주문_ID가_숫자_문자열이어도_출고를_생성한다() {
+        // given
+        OutboxEvent event = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
+            {"orderId": "12"}
+        """);
+        outboxEventJpaRepository.save(event);
+
+        // when
+        sut.run();
+
+        em.flush();
+        em.clear();
+
+        // then
+        OutboxEvent savedEvent = findEvent(event.getId());
+        assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
+        assertThat(shipmentJpaRepository.findByOrderId(12L)).isPresent();
+    }
+
 }

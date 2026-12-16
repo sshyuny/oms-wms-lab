@@ -5,6 +5,7 @@ import static com.sshyuny.omswms.shipment.ShipmentEventFixture.createShipmentEve
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -14,6 +15,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
@@ -147,6 +149,29 @@ public class ShipmentSchedulerFailTest extends ShipmentSchedulerTestSupport {
         OutboxEvent savedValidEvent = findEvent(validEvent.getId());
         assertThat(savedValidEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
         verify(shipmentService).createShipment(3L);
+    }
+
+    @ParameterizedTest(name = "payload {0}")
+    @ValueSource(strings = {
+        "{\"orderId\": null}",
+        "{}",
+        "{\"orderId\": 1.5}"
+    })
+    @Transactional
+    void 주문_ID가_없거나_정수가_아니면_출고를_만들지_않고_실패를_기록한다(String payload) {
+        OutboxEvent event = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", payload);
+        outboxEventJpaRepository.save(event);
+
+        sut.run();
+
+        em.flush();
+        em.clear();
+
+        OutboxEvent savedEvent = findEvent(event.getId());
+        assertThat(savedEvent.getAttemptCount()).isEqualTo(1);
+        assertThat(savedEvent.getLastFailedAt()).isNotNull();
+        assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
+        verify(shipmentService, never()).createShipment(any());
     }
 
     @Test
