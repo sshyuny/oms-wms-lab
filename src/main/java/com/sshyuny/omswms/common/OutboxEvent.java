@@ -1,5 +1,6 @@
 package com.sshyuny.omswms.common;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
@@ -55,6 +56,40 @@ public class OutboxEvent {
         this.payload = payload;
         this.status = OutboxEventStatus.PENDING;
         this.createdAt = LocalDateTime.now();
+    }
+
+    public boolean isWaitingRetry(LocalDateTime evaluationTime, Duration retryInterval) {
+        return lastFailedAt != null && lastFailedAt.isAfter(evaluationTime.minus(retryInterval));
+    }
+
+    public boolean isPending() {
+        return status == OutboxEventStatus.PENDING;
+    }
+
+    public boolean hasReachedLimit(int maxAttempts) {
+        return attemptCount >= maxAttempts;
+    }
+
+    public void increaseAttempt() {
+        attemptCount++;
+    }
+
+    public void markProcessed(LocalDateTime processedAt) {
+        this.status = OutboxEventStatus.PROCESSED;
+        this.processedAt = processedAt;
+    }
+
+    public void markAlreadyProcessed(LocalDateTime processedAt) {
+        this.status = OutboxEventStatus.ALREADY_PROCESSED;
+        this.processedAt = processedAt;
+    }
+
+    public void markFailed() {
+        this.status = OutboxEventStatus.FAILED;
+    }
+
+    public void recordFailure(LocalDateTime failedAt) {
+        this.lastFailedAt = failedAt;
     }
 
 }
