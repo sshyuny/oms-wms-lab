@@ -73,7 +73,8 @@ payload 변환 실패 `catch`(64–71행)와 출고 생성 실패 `catch`(83–9
 - 1번 적용 (2026-12-16): 두 `catch`의 "한도 도달 시 `FAILED` + 실패 시각 기록"을 엔티티 `recordFailure(failedAt, maxAttempts)` 하나로 합쳤다(A 서비스 private 메서드 대신 B 엔티티 메서드 선택, C 결정과 일관). 로그는 호출부에 남겼다. `./gradlew test --rerun-tasks` 전체 46개 통과.
 - 정책 상수 이동 (2026-12-16): `MAX_ATTEMPTS`(6)와 `RETRY_INTERVAL`(10분)을 서비스에서 `OutboxEvent`의 package-private 상수로 옮겼다. 메서드는 `isWaitingRetry(evaluationTime)`, `hasReachedLimit()`, `recordFailure(failedAt)`로 인자가 줄었고 서비스는 정책 값을 보지 않는다. 공용 엔티티라 모든 이벤트 타입이 같은 정책을 따르게 되는 점은 감수했다. 두 번째 이벤트 타입이 생기면 타입별 정책(이벤트 타입 enum 등)으로 옮기는 것을 검토한다. 스케줄러 테스트는 6회·10분을 숫자로 고정하고 있어 값이 바뀌면 그쪽에서 걸린다. `./gradlew test --rerun-tasks` 전체 46개 통과.
 - 3번(가드절 추출)은 C 적용으로 조건이 메서드 이름으로 읽히게 되어 효과가 작다. 진행 여부 미정.
-- 남은 항목: 3번(보류), 4번, 5번, 9번. 2번은 `hasReachedLimit`으로, 1번은 `recordFailure`로 해소됐다.
+- 4·5번 적용 (2026-12-16): payload 해석을 서비스 private 메서드 `parseOrderId(payload)`로 추출했다(형식이 출고 이벤트 전용이라 엔티티가 아닌 서비스에 둠). `ShipmentCreation` record는 스케줄러 내부에서 `shipment` 패키지의 독립 파일(package-private)로 옮겨 서비스 → 스케줄러 역방향 의존을 없앴다(중첩 record 대신 독립 파일 선택). 이름과 `String orderId` 타입은 유지했다. `./gradlew test --rerun-tasks` 전체 46개 통과.
+- 남은 항목: 3번(보류), 5번 중 발행 측(`ShipmentEventRepository`)을 `ShipmentCreation`·주입 `ObjectMapper`로 맞추기와 `orderId` 타입 변경(동작 변경 가능), 9번. 1·2·4번과 5번 record 위치는 해소됐다.
 
 ## 7. 시각 획득 일원화 — 정책 확인 필요
 

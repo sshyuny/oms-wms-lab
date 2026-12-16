@@ -43,6 +43,4 @@ public class ShipmentScheduler {
         }
     }
 
-    record ShipmentCreation(String orderId) {}
-    
 }

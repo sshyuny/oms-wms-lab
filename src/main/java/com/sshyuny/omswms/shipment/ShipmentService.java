@@ -7,7 +7,6 @@ import com.sshyuny.omswms.common.OutboxEventJpaRepository;
 import com.sshyuny.omswms.order.Order;
 import com.sshyuny.omswms.order.OrderRepository;
 import com.sshyuny.omswms.order.OrderStatus;
-import com.sshyuny.omswms.shipment.ShipmentScheduler.ShipmentCreation;
 import com.sshyuny.omswms.warehouse.Warehouse;
 import com.sshyuny.omswms.warehouse.WarehouseRepository;
 import com.sshyuny.omswms.warehouse.WarehouseStatus;
@@ -53,11 +52,9 @@ public class ShipmentService {
         // 이번 시도 횟수 반영
         event.increaseAttempt();
 
-        String payload = event.getPayload();
         Long orderId;
         try {
-            ShipmentCreation shipmentCreation = mapper.readValue(payload, ShipmentCreation.class);
-            orderId = Long.valueOf(shipmentCreation.orderId());
+            orderId = parseOrderId(event.getPayload());
         } catch (Exception e) {
             event.recordFailure(LocalDateTime.now());
             log.error("출고 생성 이벤트 페이로드 JSON 파싱 중 실패: eventId={}", event.getId(), e);
@@ -80,6 +77,11 @@ public class ShipmentService {
         }
 
         event.markProcessed(LocalDateTime.now());
+    }
+
+    private Long parseOrderId(String payload) {
+        ShipmentCreation shipmentCreation = mapper.readValue(payload, ShipmentCreation.class);
+        return Long.valueOf(shipmentCreation.orderId());
     }
 
     @Transactional
