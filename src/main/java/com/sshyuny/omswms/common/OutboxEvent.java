@@ -30,8 +30,10 @@ public class OutboxEvent {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 100)
-    private String eventType;
+    private OutboxEventType eventType;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "json")
@@ -54,7 +56,7 @@ public class OutboxEvent {
     @Column
     private LocalDateTime lastFailedAt;
 
-    public OutboxEvent(String eventType, String payload) {
+    public OutboxEvent(OutboxEventType eventType, String payload) {
         this.eventType = eventType;
         this.payload = payload;
         this.status = OutboxEventStatus.PENDING;

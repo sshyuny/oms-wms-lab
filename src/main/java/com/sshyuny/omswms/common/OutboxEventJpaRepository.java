@@ -11,7 +11,7 @@ import jakarta.persistence.LockModeType;
 
 public interface OutboxEventJpaRepository extends JpaRepository<OutboxEvent, Long> {
 
-    List<OutboxEvent> findByEventTypeAndStatus(String eventType, OutboxEventStatus status);
+    List<OutboxEvent> findByEventTypeAndStatus(OutboxEventType eventType, OutboxEventStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from OutboxEvent e where e.id = :eventId")

@@ -4,12 +4,14 @@ import static com.sshyuny.omswms.shipment.ShipmentEventFixture.createShipmentEve
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sshyuny.omswms.common.OutboxEvent;
+import com.sshyuny.omswms.common.OutboxEventType;
 import com.sshyuny.omswms.common.OutboxEventStatus;
 
 import jakarta.persistence.EntityManager;
@@ -32,12 +34,14 @@ public class ShipmentSchedulerTest extends ShipmentSchedulerTestSupport {
         processedRequest.setStatus(OutboxEventStatus.PROCESSED);
         LocalDateTime originalProcessedAt = LocalDateTime.of(2026, 11, 14, 13, 44);
         processedRequest.setProcessedAt(originalProcessedAt);
-        OutboxEvent unrelatedEvent = createShipmentEvent(3L);
-        unrelatedEvent.setEventType("TEST");
 
         outboxEventJpaRepository.save(pendingRequest);
         outboxEventJpaRepository.save(processedRequest);
-        outboxEventJpaRepository.save(unrelatedEvent);
+        // OutboxEventType에 없는 타입은 엔티티로 만들 수 없어 직접 저장한다
+        jdbcTemplate.update("""
+            insert into outbox_event (event_type, payload, status, created_at)
+            values ('TEST', '{"orderId": 3}', 'PENDING', now(6))
+            """);
 
         // when
         sut.run();
@@ -48,13 +52,15 @@ public class ShipmentSchedulerTest extends ShipmentSchedulerTestSupport {
         // then
         OutboxEvent newlyProcessedEvent = findEvent(pendingRequest.getId());
         OutboxEvent previouslyProcessedEvent = findEvent(processedRequest.getId());
-        OutboxEvent otherTypeEvent = findEvent(unrelatedEvent.getId());
+        // 엔티티로 읽으면 'TEST'를 OutboxEventType으로 바꾸다 매핑 예외가 나서 SQL로 조회한다
+        Map<String, Object> otherTypeEvent = jdbcTemplate.queryForMap(
+            "select status, processed_at from outbox_event where event_type = 'TEST'");
 
         assertThat(newlyProcessedEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
         assertThat(newlyProcessedEvent.getProcessedAt()).isNotNull();
         assertThat(previouslyProcessedEvent.getProcessedAt()).isEqualTo(originalProcessedAt);
-        assertThat(otherTypeEvent.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
-        assertThat(otherTypeEvent.getProcessedAt()).isNull();
+        assertThat(otherTypeEvent.get("status")).isEqualTo("PENDING");
+        assertThat(otherTypeEvent.get("processed_at")).isNull();
 
         Shipment createdShipment = shipmentJpaRepository.findByOrderId(1L).get();
         boolean noShipmentForProcessedRequest = shipmentJpaRepository.findByOrderId(2L).isEmpty();
@@ -69,7 +75,7 @@ public class ShipmentSchedulerTest extends ShipmentSchedulerTestSupport {
     @Test
     void 주문_ID가_숫자_문자열이어도_출고를_생성한다() {
         // given
-        OutboxEvent event = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
+        OutboxEvent event = new OutboxEvent(OutboxEventType.SHIPMENT_CREATION_REQUESTED, """
             {"orderId": "12"}
         """);
         outboxEventJpaRepository.save(event);

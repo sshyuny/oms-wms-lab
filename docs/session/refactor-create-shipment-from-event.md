@@ -81,7 +81,12 @@ payload 변환 실패 `catch`(64–71행)와 출고 생성 실패 `catch`(83–9
   - null 검사는 서비스의 `try` 안에 둔다(`readOrderId`가 null을 돌려주면 예외 → 기존 실패 기록 경로). compact constructor로 record에 두는 안을 시도했다가 되돌렸다. 발행은 `Map.of` + `new ObjectMapper()` 대신 주입 `ObjectMapper`로 `ShipmentCreation`을 직렬화하고, 읽기는 `readOrderId(payload)`(소수 거부 설정 포함)로 옮겼다. 서비스는 Jackson에 의존하지 않는다. `ShipmentEventRepository`에 `@Transactional` 메서드가 있어 프록시로 호출되므로 `readOrderId`는 public으로 두었다.
   - 변경 전에 `ShipmentEventRepositoryTest`로 저장 payload가 `{"orderId": 1}`(정수)인지 고정했고, 기록한 payload를 다시 읽으면 같은 주문 ID가 나오는지 검증했다. `./gradlew test --rerun-tasks` 전체 52개 통과.
   - 이름 참고: `ShipmentEventRepository`가 payload 해석까지 맡게 되어 "리포지토리"보다 넓은 역할이 됐다. 이름 변경은 하지 않았다.
-- 남은 항목: 3번(보류), 9번. 1·2·4·5번은 해소됐다.
+- 9번 중 이벤트 타입 문자열 (2026-12-16): 상수(A), 상수 + 조회를 리포지토리로(B), enum(C) 중 C를 선택했다. `common`에 `OutboxEventType` enum(`SHIPMENT_CREATION_REQUESTED`)을 두고 `OutboxEvent.eventType`을 `@Enumerated(STRING)`로 바꿨다. `findByEventTypeAndStatus`, 발행 측, 스케줄러, 테스트의 문자열을 enum으로 교체했다.
+  - DB 값은 그대로다. 변경 전에 `ShipmentEventRepositoryTest`에 저장된 `event_type` 문자열이 `'SHIPMENT_CREATION_REQUESTED'`인지 SQL로 확인하는 테스트를 추가했다. 마이그레이션은 필요 없다.
+  - `ShipmentSchedulerTest`의 "다른 타입 이벤트는 처리하지 않는다" 검증은 enum에 없는 `'TEST'` 타입을 엔티티로 만들 수 없어, `jdbcTemplate`으로 직접 저장하고 SQL로 확인하도록 바꿨다.
+  - 남은 위험: enum에 없는 `event_type` 행을 JPA로 읽으면(예: `findAll`, `findById`) 매핑 예외가 난다. 현재 운영 코드는 타입 조건으로만 조회하므로 해당 행을 읽지 않는다.
+  - `./gradlew test --rerun-tasks` 전체 53개 통과.
+- 남은 항목: 3번(보류), 9번 중 주석 정리·`hasShipmentOf` 반환 타입·`orElseThrow()` 메시지(`@Transactional` 자기 호출은 인지만). 1·2·4·5번과 이벤트 타입 문자열은 해소됐다.
 
 ## 7. 시각 획득 일원화 — 정책 확인 필요
 

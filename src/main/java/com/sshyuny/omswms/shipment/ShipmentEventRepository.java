@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sshyuny.omswms.common.OutboxEvent;
 import com.sshyuny.omswms.common.OutboxEventJpaRepository;
+import com.sshyuny.omswms.common.OutboxEventType;
 
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.DeserializationFeature;
@@ -22,7 +23,7 @@ public class ShipmentEventRepository {
     public void publishShipmentCreation(Long orderId) {
         String payload = mapper.writeValueAsString(new ShipmentCreation(orderId));
 
-        OutboxEvent createShipmentOutbox = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", payload);
+        OutboxEvent createShipmentOutbox = new OutboxEvent(OutboxEventType.SHIPMENT_CREATION_REQUESTED, payload);
         outboxEventJpaRepository.save(createShipmentOutbox);
     }
 

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.sshyuny.omswms.common.OutboxEvent;
+import com.sshyuny.omswms.common.OutboxEventType;
 import com.sshyuny.omswms.common.OutboxEventStatus;
 
 import tools.jackson.databind.JsonNode;
@@ -25,12 +26,22 @@ class ShipmentEventRepositoryTest extends ShipmentSchedulerTestSupport {
         OutboxEvent event = outboxEventJpaRepository.findAll().getFirst();
         JsonNode payload = mapper.readTree(event.getPayload());
 
-        assertThat(event.getEventType()).isEqualTo("SHIPMENT_CREATION_REQUESTED");
+        assertThat(event.getEventType()).isEqualTo(OutboxEventType.SHIPMENT_CREATION_REQUESTED);
         assertThat(event.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
         assertThat(payload).isEqualTo(mapper.readTree("""
             {"orderId": 1}
         """));
         assertThat(payload.get("orderId").isIntegralNumber()).isTrue();
+    }
+
+    @Test
+    void 이벤트_타입을_문자열로_저장한다() {
+        sut.publishShipmentCreation(1L);
+
+        String storedEventType = jdbcTemplate.queryForObject(
+            "select event_type from outbox_event", String.class);
+
+        assertThat(storedEventType).isEqualTo("SHIPMENT_CREATION_REQUESTED");
     }
 
     @Test

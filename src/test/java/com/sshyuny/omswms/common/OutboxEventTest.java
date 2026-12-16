@@ -16,7 +16,7 @@ class OutboxEventTest {
     private static final int MAX_ATTEMPTS = OutboxEvent.MAX_ATTEMPTS;
 
     private OutboxEvent createEvent() {
-        return new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
+        return new OutboxEvent(OutboxEventType.SHIPMENT_CREATION_REQUESTED, """
             {"orderId": 1}
         """);
     }

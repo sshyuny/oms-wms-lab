@@ -3,13 +3,14 @@ package com.sshyuny.omswms.shipment;
 import java.time.LocalDateTime;
 
 import com.sshyuny.omswms.common.OutboxEvent;
+import com.sshyuny.omswms.common.OutboxEventType;
 
 final class ShipmentEventFixture {
 
     private ShipmentEventFixture() {}
 
     static OutboxEvent createShipmentEvent(long orderId) {
-        return new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
+        return new OutboxEvent(OutboxEventType.SHIPMENT_CREATION_REQUESTED, """
             {"orderId": %d}
         """.formatted(orderId));
     }
