@@ -88,7 +88,10 @@ public class OutboxEvent {
         this.status = OutboxEventStatus.FAILED;
     }
 
-    public void recordFailure(LocalDateTime failedAt) {
+    public void recordFailure(LocalDateTime failedAt, int maxAttempts) {
+        if (hasReachedLimit(maxAttempts)) {
+            markFailed();
+        }
         this.lastFailedAt = failedAt;
     }
 

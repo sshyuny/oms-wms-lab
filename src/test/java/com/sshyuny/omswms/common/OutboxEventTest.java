@@ -115,12 +115,24 @@ class OutboxEventTest {
     }
 
     @Test
-    void 실패를_기록하면_마지막_실패_시각만_바뀐다() {
+    void 한도_전에_실패를_기록하면_마지막_실패_시각만_바뀐다() {
         OutboxEvent event = createEvent();
+        event.setAttemptCount(MAX_ATTEMPTS - 1);
 
-        event.recordFailure(EVALUATION_TIME);
+        event.recordFailure(EVALUATION_TIME, MAX_ATTEMPTS);
 
         assertThat(event.getLastFailedAt()).isEqualTo(EVALUATION_TIME);
         assertThat(event.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
+    }
+
+    @Test
+    void 한도에_도달한_시도의_실패를_기록하면_FAILED로_바뀐다() {
+        OutboxEvent event = createEvent();
+        event.setAttemptCount(MAX_ATTEMPTS);
+
+        event.recordFailure(EVALUATION_TIME, MAX_ATTEMPTS);
+
+        assertThat(event.getLastFailedAt()).isEqualTo(EVALUATION_TIME);
+        assertThat(event.getStatus()).isEqualTo(OutboxEventStatus.FAILED);
     }
 }

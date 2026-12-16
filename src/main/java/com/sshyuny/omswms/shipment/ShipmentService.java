@@ -62,10 +62,7 @@ public class ShipmentService {
             ShipmentCreation shipmentCreation = mapper.readValue(payload, ShipmentCreation.class);
             orderId = Long.valueOf(shipmentCreation.orderId());
         } catch (Exception e) {
-            if (event.hasReachedLimit(MAX_ATTEMPTS)) {
-                event.markFailed();
-            }
-            event.recordFailure(LocalDateTime.now());
+            event.recordFailure(LocalDateTime.now(), MAX_ATTEMPTS);
             log.error("출고 생성 이벤트 페이로드 JSON 파싱 중 실패: eventId={}", event.getId(), e);
             return;
         }
@@ -80,10 +77,7 @@ public class ShipmentService {
         try {
             createShipment(orderId);
         } catch (Exception e) {
-            if (event.hasReachedLimit(MAX_ATTEMPTS)) {
-                event.markFailed();
-            }
-            event.recordFailure(LocalDateTime.now());
+            event.recordFailure(LocalDateTime.now(), MAX_ATTEMPTS);
             log.error("출고 생성 이벤트 처리 실패: eventId={}, orderId={}", event.getId(), orderId, e);
             return;
         }
