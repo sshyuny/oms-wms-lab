@@ -67,10 +67,12 @@ payload 변환 실패 `catch`(64–71행)와 출고 생성 실패 `catch`(83–9
 - setter는 테스트 준비용으로 남긴다.
 - `OutboxEvent`에 추가한 메서드(서비스 적용 전):
   - 판단: `isWaitingRetry(evaluationTime, retryInterval)`, `isPending()`, `hasReachedLimit(maxAttempts)`
-  - 전이: `increaseAttempt()`, `markProcessed(processedAt)`, `markAlreadyProcessed(processedAt)`, `markFailed()`, `recordFailure(failedAt)`
+  - 전이: `increaseAttempt()`, `markProcessed(processedAt)`, `markAlreadyProcessed(processedAt)`, `markFailed()`, `recordFailure(failedAt, maxAttempts)`(1번 적용 후 시그니처)
   - 단위 테스트: `src/test/java/com/sshyuny/omswms/common/OutboxEventTest.java`. 재시도 대기 경계(정확히 간격 경과 → 대기 아님, 1초 전 → 대기)를 서비스의 기존 판단식과 같게 고정했다.
 - 서비스 적용 (2026-12-16): `createShipmentFromEvent`의 getter/setter 조합을 위 메서드 호출로 바꿨다. 재시도 간격은 `RETRY_INTERVAL = Duration.ofMinutes(10)` 상수로 올렸다(3번의 상수화 부분). 검사 순서, `now()` 호출 위치, 두 `catch` 구조는 그대로다. `./gradlew test --rerun-tasks` 전체 45개 통과.
-- 남은 항목: 1번(두 `catch`의 실패 기록 통합), 3번(가드절 추출), 4번, 5번, 9번. 2번(한도 판단 이름 붙이기)은 `hasReachedLimit`으로 해소됐다.
+- 1번 적용 (2026-12-16): 두 `catch`의 "한도 도달 시 `FAILED` + 실패 시각 기록"을 엔티티 `recordFailure(failedAt, maxAttempts)` 하나로 합쳤다(A 서비스 private 메서드 대신 B 엔티티 메서드 선택, C 결정과 일관). 로그는 호출부에 남겼다. `./gradlew test --rerun-tasks` 전체 46개 통과.
+- 3번(가드절 추출)은 C 적용으로 조건이 메서드 이름으로 읽히게 되어 효과가 작다. 진행 여부 미정.
+- 남은 항목: 3번(보류), 4번, 5번, 9번. 2번은 `hasReachedLimit`으로, 1번은 `recordFailure`로 해소됐다.
 
 ## 7. 시각 획득 일원화 — 정책 확인 필요
 
