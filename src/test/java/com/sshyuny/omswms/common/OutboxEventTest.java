@@ -12,8 +12,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 class OutboxEventTest {
 
     private static final LocalDateTime EVALUATION_TIME = LocalDateTime.of(2026, 11, 18, 20, 6);
-    private static final Duration RETRY_INTERVAL = Duration.ofMinutes(10);
-    private static final int MAX_ATTEMPTS = 6;
+    private static final Duration RETRY_INTERVAL = OutboxEvent.RETRY_INTERVAL;
+    private static final int MAX_ATTEMPTS = OutboxEvent.MAX_ATTEMPTS;
 
     private OutboxEvent createEvent() {
         return new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
@@ -25,7 +25,7 @@ class OutboxEventTest {
     void 실패한_적이_없으면_재시도_대기_중이_아니다() {
         OutboxEvent event = createEvent();
 
-        assertThat(event.isWaitingRetry(EVALUATION_TIME, RETRY_INTERVAL)).isFalse();
+        assertThat(event.isWaitingRetry(EVALUATION_TIME)).isFalse();
     }
 
     @Test
@@ -33,7 +33,7 @@ class OutboxEventTest {
         OutboxEvent event = createEvent();
         event.setLastFailedAt(EVALUATION_TIME.minus(RETRY_INTERVAL).plusSeconds(1));
 
-        assertThat(event.isWaitingRetry(EVALUATION_TIME, RETRY_INTERVAL)).isTrue();
+        assertThat(event.isWaitingRetry(EVALUATION_TIME)).isTrue();
     }
 
     @Test
@@ -41,7 +41,7 @@ class OutboxEventTest {
         OutboxEvent event = createEvent();
         event.setLastFailedAt(EVALUATION_TIME.minus(RETRY_INTERVAL));
 
-        assertThat(event.isWaitingRetry(EVALUATION_TIME, RETRY_INTERVAL)).isFalse();
+        assertThat(event.isWaitingRetry(EVALUATION_TIME)).isFalse();
     }
 
     @Test
@@ -63,7 +63,7 @@ class OutboxEventTest {
         OutboxEvent event = createEvent();
         event.setAttemptCount(MAX_ATTEMPTS - 1);
 
-        assertThat(event.hasReachedLimit(MAX_ATTEMPTS)).isFalse();
+        assertThat(event.hasReachedLimit()).isFalse();
     }
 
     @Test
@@ -71,7 +71,7 @@ class OutboxEventTest {
         OutboxEvent event = createEvent();
         event.setAttemptCount(MAX_ATTEMPTS);
 
-        assertThat(event.hasReachedLimit(MAX_ATTEMPTS)).isTrue();
+        assertThat(event.hasReachedLimit()).isTrue();
     }
 
     @Test
@@ -119,7 +119,7 @@ class OutboxEventTest {
         OutboxEvent event = createEvent();
         event.setAttemptCount(MAX_ATTEMPTS - 1);
 
-        event.recordFailure(EVALUATION_TIME, MAX_ATTEMPTS);
+        event.recordFailure(EVALUATION_TIME);
 
         assertThat(event.getLastFailedAt()).isEqualTo(EVALUATION_TIME);
         assertThat(event.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
@@ -130,7 +130,7 @@ class OutboxEventTest {
         OutboxEvent event = createEvent();
         event.setAttemptCount(MAX_ATTEMPTS);
 
-        event.recordFailure(EVALUATION_TIME, MAX_ATTEMPTS);
+        event.recordFailure(EVALUATION_TIME);
 
         assertThat(event.getLastFailedAt()).isEqualTo(EVALUATION_TIME);
         assertThat(event.getStatus()).isEqualTo(OutboxEventStatus.FAILED);

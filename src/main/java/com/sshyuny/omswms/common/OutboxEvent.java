@@ -23,6 +23,9 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OutboxEvent {
 
+    static final int MAX_ATTEMPTS = 6;
+    static final Duration RETRY_INTERVAL = Duration.ofMinutes(10);
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -58,16 +61,16 @@ public class OutboxEvent {
         this.createdAt = LocalDateTime.now();
     }
 
-    public boolean isWaitingRetry(LocalDateTime evaluationTime, Duration retryInterval) {
-        return lastFailedAt != null && lastFailedAt.isAfter(evaluationTime.minus(retryInterval));
+    public boolean isWaitingRetry(LocalDateTime evaluationTime) {
+        return lastFailedAt != null && lastFailedAt.isAfter(evaluationTime.minus(RETRY_INTERVAL));
     }
 
     public boolean isPending() {
         return status == OutboxEventStatus.PENDING;
     }
 
-    public boolean hasReachedLimit(int maxAttempts) {
-        return attemptCount >= maxAttempts;
+    public boolean hasReachedLimit() {
+        return attemptCount >= MAX_ATTEMPTS;
     }
 
     public void increaseAttempt() {
@@ -88,8 +91,8 @@ public class OutboxEvent {
         this.status = OutboxEventStatus.FAILED;
     }
 
-    public void recordFailure(LocalDateTime failedAt, int maxAttempts) {
-        if (hasReachedLimit(maxAttempts)) {
+    public void recordFailure(LocalDateTime failedAt) {
+        if (hasReachedLimit()) {
             markFailed();
         }
         this.lastFailedAt = failedAt;

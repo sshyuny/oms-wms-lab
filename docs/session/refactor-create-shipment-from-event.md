@@ -71,6 +71,7 @@ payload 변환 실패 `catch`(64–71행)와 출고 생성 실패 `catch`(83–9
   - 단위 테스트: `src/test/java/com/sshyuny/omswms/common/OutboxEventTest.java`. 재시도 대기 경계(정확히 간격 경과 → 대기 아님, 1초 전 → 대기)를 서비스의 기존 판단식과 같게 고정했다.
 - 서비스 적용 (2026-12-16): `createShipmentFromEvent`의 getter/setter 조합을 위 메서드 호출로 바꿨다. 재시도 간격은 `RETRY_INTERVAL = Duration.ofMinutes(10)` 상수로 올렸다(3번의 상수화 부분). 검사 순서, `now()` 호출 위치, 두 `catch` 구조는 그대로다. `./gradlew test --rerun-tasks` 전체 45개 통과.
 - 1번 적용 (2026-12-16): 두 `catch`의 "한도 도달 시 `FAILED` + 실패 시각 기록"을 엔티티 `recordFailure(failedAt, maxAttempts)` 하나로 합쳤다(A 서비스 private 메서드 대신 B 엔티티 메서드 선택, C 결정과 일관). 로그는 호출부에 남겼다. `./gradlew test --rerun-tasks` 전체 46개 통과.
+- 정책 상수 이동 (2026-12-16): `MAX_ATTEMPTS`(6)와 `RETRY_INTERVAL`(10분)을 서비스에서 `OutboxEvent`의 package-private 상수로 옮겼다. 메서드는 `isWaitingRetry(evaluationTime)`, `hasReachedLimit()`, `recordFailure(failedAt)`로 인자가 줄었고 서비스는 정책 값을 보지 않는다. 공용 엔티티라 모든 이벤트 타입이 같은 정책을 따르게 되는 점은 감수했다. 두 번째 이벤트 타입이 생기면 타입별 정책(이벤트 타입 enum 등)으로 옮기는 것을 검토한다. 스케줄러 테스트는 6회·10분을 숫자로 고정하고 있어 값이 바뀌면 그쪽에서 걸린다. `./gradlew test --rerun-tasks` 전체 46개 통과.
 - 3번(가드절 추출)은 C 적용으로 조건이 메서드 이름으로 읽히게 되어 효과가 작다. 진행 여부 미정.
 - 남은 항목: 3번(보류), 4번, 5번, 9번. 2번은 `hasReachedLimit`으로, 1번은 `recordFailure`로 해소됐다.
 

@@ -11,7 +11,6 @@ import com.sshyuny.omswms.shipment.ShipmentScheduler.ShipmentCreation;
 import com.sshyuny.omswms.warehouse.Warehouse;
 import com.sshyuny.omswms.warehouse.WarehouseRepository;
 import com.sshyuny.omswms.warehouse.WarehouseStatus;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,19 +35,17 @@ public class ShipmentService {
 
     @Value("${app.default-warehouse-id}")
     private Long defaultWarehouseId;
-    private static final int MAX_ATTEMPTS = 6;
-    private static final Duration RETRY_INTERVAL = Duration.ofMinutes(10);
 
     @Transactional
     public void createShipmentFromEvent(Long eventId, LocalDateTime evaluationTime) {
 
         OutboxEvent event = outboxEventJpaRepository.findByIdWithLock(eventId).orElseThrow();
 
-        if (event.isWaitingRetry(evaluationTime, RETRY_INTERVAL))
+        if (event.isWaitingRetry(evaluationTime))
             return;
         if (!event.isPending())
             return;
-        if (event.hasReachedLimit(MAX_ATTEMPTS)) {
+        if (event.hasReachedLimit()) {
             event.markFailed();
             return;
         }
@@ -62,7 +59,7 @@ public class ShipmentService {
             ShipmentCreation shipmentCreation = mapper.readValue(payload, ShipmentCreation.class);
             orderId = Long.valueOf(shipmentCreation.orderId());
         } catch (Exception e) {
-            event.recordFailure(LocalDateTime.now(), MAX_ATTEMPTS);
+            event.recordFailure(LocalDateTime.now());
             log.error("출고 생성 이벤트 페이로드 JSON 파싱 중 실패: eventId={}", event.getId(), e);
             return;
         }
@@ -77,7 +74,7 @@ public class ShipmentService {
         try {
             createShipment(orderId);
         } catch (Exception e) {
-            event.recordFailure(LocalDateTime.now(), MAX_ATTEMPTS);
+            event.recordFailure(LocalDateTime.now());
             log.error("출고 생성 이벤트 처리 실패: eventId={}, orderId={}", event.getId(), orderId, e);
             return;
         }
