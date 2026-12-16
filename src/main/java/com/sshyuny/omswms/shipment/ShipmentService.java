@@ -11,6 +11,7 @@ import com.sshyuny.omswms.warehouse.Warehouse;
 import com.sshyuny.omswms.warehouse.WarehouseRepository;
 import com.sshyuny.omswms.warehouse.WarehouseStatus;
 import java.time.LocalDateTime;
+import java.util.NoSuchElementException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -36,7 +37,8 @@ public class ShipmentService {
     @Transactional
     public void createShipmentFromEvent(Long eventId, LocalDateTime evaluationTime) {
 
-        OutboxEvent event = outboxEventJpaRepository.findByIdWithLock(eventId).orElseThrow();
+        OutboxEvent event = outboxEventJpaRepository.findByIdWithLock(eventId)
+                .orElseThrow(() -> new NoSuchElementException("출고 생성 이벤트가 없음: eventId=" + eventId));
 
         if (event.isWaitingRetry(evaluationTime))
             return;
@@ -47,7 +49,6 @@ public class ShipmentService {
             return;
         }
 
-        // 이번 시도 횟수 반영
         event.increaseAttempt();
 
         Long orderId;
@@ -62,7 +63,6 @@ public class ShipmentService {
             return;
         }
 
-        // 이미 출고 생성이 되어있을 경우
         if (hasShipmentOf(orderId)) {
             event.markAlreadyProcessed(LocalDateTime.now());
             log.warn("출고 생성 이벤트 - 이미 출고가 생성되어있음: eventId={}, orderId={}", event.getId(), orderId);
@@ -100,7 +100,7 @@ public class ShipmentService {
         return ShipmentResponse.from(shipment);
     }
 
-    public Boolean hasShipmentOf(Long orderId) {
+    public boolean hasShipmentOf(Long orderId) {
         return shipmentJpaRepository.findByOrderId(orderId).isPresent();
     }
 

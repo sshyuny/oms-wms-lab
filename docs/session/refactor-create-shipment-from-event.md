@@ -86,7 +86,12 @@ payload 변환 실패 `catch`(64–71행)와 출고 생성 실패 `catch`(83–9
   - `ShipmentSchedulerTest`의 "다른 타입 이벤트는 처리하지 않는다" 검증은 enum에 없는 `'TEST'` 타입을 엔티티로 만들 수 없어, `jdbcTemplate`으로 직접 저장하고 SQL로 확인하도록 바꿨다.
   - 남은 위험: enum에 없는 `event_type` 행을 JPA로 읽으면(예: `findAll`, `findById`) 매핑 예외가 난다. 현재 운영 코드는 타입 조건으로만 조회하므로 해당 행을 읽지 않는다.
   - `./gradlew test --rerun-tasks` 전체 53개 통과.
-- 남은 항목: 3번(보류), 9번 중 주석 정리·`hasShipmentOf` 반환 타입·`orElseThrow()` 메시지(`@Transactional` 자기 호출은 인지만). 1·2·4·5번과 이벤트 타입 문자열은 해소됐다.
+- 9번 a·b·c (2026-12-17):
+  - 주석 `// 이번 시도 횟수 반영`, `// 이미 출고 생성이 되어있을 경우`를 지웠다. `increaseAttempt()`, `hasShipmentOf()` 이름으로 의미가 드러난다.
+  - `hasShipmentOf` 반환 타입을 `Boolean`에서 `boolean`으로 바꿨다. `ShipmentSchedulerFailTest`의 스텁(`thenReturn(false)`)은 그대로 동작한다.
+  - `orElseThrow()`에 메시지를 줬다. 예외 타입은 `NoSuchElementException` 그대로 두고 메시지에 `eventId`를 담는다. 스케줄러의 `catch (Exception)` 동작은 같다. 변경 전에 `ShipmentSchedulerTest`에 이벤트가 없을 때 예외 메시지에 `eventId=-1`이 들어가는지 확인하는 테스트를 추가해 실패를 확인했다.
+  - `./gradlew test --rerun-tasks` 전체 54개 통과.
+- 남은 항목: 3번(보류), 9번 중 `createShipment`의 `@Transactional` 자기 호출(인지만), 7·8·10번(정책·범위 결정 필요). 1·2·4·5·6번과 9번 a·b·c·이벤트 타입 문자열은 해소됐다.
 
 ## 7. 시각 획득 일원화 — 정책 확인 필요
 

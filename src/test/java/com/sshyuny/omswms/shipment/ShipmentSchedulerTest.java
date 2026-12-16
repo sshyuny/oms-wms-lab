@@ -2,9 +2,11 @@ package com.sshyuny.omswms.shipment;
 
 import static com.sshyuny.omswms.shipment.ShipmentEventFixture.createShipmentEvent;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.NoSuchElementException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +26,8 @@ public class ShipmentSchedulerTest extends ShipmentSchedulerTestSupport {
     EntityManager em;
     @Autowired
     ShipmentJpaRepository shipmentJpaRepository;
+    @Autowired
+    ShipmentService shipmentService;
 
     @Transactional
     @Test
@@ -90,6 +94,13 @@ public class ShipmentSchedulerTest extends ShipmentSchedulerTestSupport {
         OutboxEvent savedEvent = findEvent(event.getId());
         assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
         assertThat(shipmentJpaRepository.findByOrderId(12L)).isPresent();
+    }
+
+    @Test
+    void 이벤트가_없으면_이벤트_ID를_담은_예외를_던진다() {
+        assertThatThrownBy(() -> shipmentService.createShipmentFromEvent(-1L, LocalDateTime.now()))
+            .isInstanceOf(NoSuchElementException.class)
+            .hasMessageContaining("eventId=-1");
     }
 
 }
