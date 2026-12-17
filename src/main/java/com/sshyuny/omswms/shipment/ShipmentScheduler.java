@@ -21,7 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 public class ShipmentScheduler {
 
     private final OutboxEventJpaRepository outboxEventJpaRepository;
-    private final ShipmentService shipmentService;
+    private final ShipmentEventProcessor shipmentEventProcessor;
     private final Clock clock;
 
     @Scheduled(fixedRate = 10000)
@@ -39,7 +39,7 @@ public class ShipmentScheduler {
         for (OutboxEvent event : shipmentCreationEvents) {
 
             try {
-                shipmentService.createShipmentFromEvent(event.getId(), evaluationTime);
+                shipmentEventProcessor.createShipmentFromEvent(event.getId(), evaluationTime);
             } catch (Exception e) {
                 log.error("출고 생성 이벤트 처리 도중 오류 발생: eventId={}", event.getId(), e);
             }
