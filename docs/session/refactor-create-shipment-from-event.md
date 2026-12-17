@@ -91,7 +91,7 @@ payload 변환 실패 `catch`(64–71행)와 출고 생성 실패 `catch`(83–9
   - `hasShipmentOf` 반환 타입을 `Boolean`에서 `boolean`으로 바꿨다. `ShipmentSchedulerFailTest`의 스텁(`thenReturn(false)`)은 그대로 동작한다.
   - `orElseThrow()`에 메시지를 줬다. 예외 타입은 `NoSuchElementException` 그대로 두고 메시지에 `eventId`를 담는다. 스케줄러의 `catch (Exception)` 동작은 같다. 변경 전에 `ShipmentSchedulerTest`에 이벤트가 없을 때 예외 메시지에 `eventId=-1`이 들어가는지 확인하는 테스트를 추가해 실패를 확인했다.
   - `./gradlew test --rerun-tasks` 전체 54개 통과.
-- 남은 항목: 3번(보류), 9번 중 `createShipment`의 `@Transactional` 자기 호출(인지만), 7·8·10번(정책·범위 결정 필요). 1·2·4·5·6번과 9번 a·b·c·이벤트 타입 문자열은 해소됐다.
+- 남은 항목: 3번(보류), 9번 중 `createShipment`의 `@Transactional` 자기 호출(인지만), 8·10번(정책·범위 결정 필요). 1·2·4·5·6·7번과 9번 a·b·c·이벤트 타입 문자열은 해소됐다.
 
 ## 7. 시각 획득 일원화 — 정책 확인 필요
 
@@ -101,6 +101,14 @@ payload 변환 실패 `catch`(64–71행)와 출고 생성 실패 `catch`(83–9
 - (b) `Clock`을 주입해 `now()`를 테스트에서 고정할 수 있게 한다. → 동작 보존, 테스트에서 `isNotNull()` 대신 정확한 시각을 검증할 수 있다.
 
 `now()` 대신 `evaluationTime`을 쓰는 것은 0-4 결정을 바꾸는 **동작 변경**이므로 리팩토링 범위가 아니다.
+
+**적용 (2026-12-17, 브랜치 `refactor/ship-1/clock`): (b) 선택.**
+
+- 범위: `createShipmentFromEvent`의 완료·실패 시각 4곳과 `ShipmentScheduler.run`의 `evaluationTime`. `ShipmentService`의 출고 완료 시각(`setShippedAt`), `OutboxEvent` 생성자의 `createdAt`, 주문·결제 서비스의 `now()`는 범위 밖이라 그대로 뒀다.
+- `common.ClockConfig`에 `Clock.systemDefaultZone()` 빈을 등록하고 두 클래스가 주입받아 `LocalDateTime.now(clock)`을 쓴다. 0-4 결정(재시도 판단은 `evaluationTime`, 완료·실패 시각은 발생 시점의 현재 시각)은 그대로다.
+- 테스트: 시각을 검증하는 클래스(`ShipmentSchedulerTest`, `ShipmentSchedulerFailTest`, `ShipmentSchedulerDuplicateHandlingTest`)에만 `@MockitoBean Clock`을 두고, 공통 헬퍼 `ShipmentSchedulerTestSupport.fixClock`으로 현재 시각을 고정했다. `isNotNull()`·`isAfter()` 검증을 고정 시각과 같은지(`isEqualTo`) 보는 검증으로 바꿨다. `run()`이 `Clock`으로 재시도 대기를 판단하는지 확인하는 테스트(`스케줄러는_Clock의_현재_시각으로_재시도_대기를_판단한다`)를 추가했다. 운영 코드를 바꾸기 전에 이 10개가 실패하는 것을 확인했다.
+- `ShipmentSchedulerConcurrencyTest`, `PaymentApiTest`는 실제 시계를 그대로 쓴다. `PaymentApiTest`의 `lastFailedAt` 검증은 `isNotNull()` 그대로다.
+- `./gradlew test --rerun-tasks` 전체 55개 통과.
 
 ## 8. 예외 범위 — 동작 변경
 
