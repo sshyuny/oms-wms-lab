@@ -4,12 +4,15 @@ import static com.sshyuny.omswms.shipment.ShipmentEventFixture.createShipmentEve
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sshyuny.omswms.common.OutboxEvent;
@@ -28,6 +31,15 @@ public class ShipmentSchedulerTest extends ShipmentSchedulerTestSupport {
     ShipmentJpaRepository shipmentJpaRepository;
     @Autowired
     ShipmentService shipmentService;
+    @MockitoBean
+    Clock clock;
+
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 18, 20, 7);
+
+    @BeforeEach
+    void setUp() {
+        fixClock(clock, NOW);
+    }
 
     @Transactional
     @Test
@@ -61,7 +73,7 @@ public class ShipmentSchedulerTest extends ShipmentSchedulerTestSupport {
             "select status, processed_at from outbox_event where event_type = 'TEST'");
 
         assertThat(newlyProcessedEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
-        assertThat(newlyProcessedEvent.getProcessedAt()).isNotNull();
+        assertThat(newlyProcessedEvent.getProcessedAt()).isEqualTo(NOW);
         assertThat(previouslyProcessedEvent.getProcessedAt()).isEqualTo(originalProcessedAt);
         assertThat(otherTypeEvent.get("status")).isEqualTo("PENDING");
         assertThat(otherTypeEvent.get("processed_at")).isNull();

@@ -2,9 +2,12 @@ package com.sshyuny.omswms.shipment;
 
 import static com.sshyuny.omswms.shipment.ShipmentEventFixture.createShipmentEvent;
 import static org.assertj.core.api.Assertions.assertThat;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sshyuny.omswms.common.OutboxEvent;
@@ -20,6 +23,15 @@ public class ShipmentSchedulerDuplicateHandlingTest extends ShipmentSchedulerTes
     ShipmentJpaRepository shipmentJpaRepository;
     @Autowired
     EntityManager em;
+    @MockitoBean
+    Clock clock;
+
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 18, 20, 7);
+
+    @BeforeEach
+    void setUp() {
+        fixClock(clock, NOW);
+    }
 
     @Test
     @Transactional
@@ -42,7 +54,7 @@ public class ShipmentSchedulerDuplicateHandlingTest extends ShipmentSchedulerTes
         OutboxEvent savedEvent = findEvent(pendingEvent.getId());
         assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.ALREADY_PROCESSED);
         assertThat(savedEvent.getAttemptCount()).isEqualTo(2);
-        assertThat(savedEvent.getProcessedAt()).isNotNull();
+        assertThat(savedEvent.getProcessedAt()).isEqualTo(NOW);
 
         Shipment shipment = shipmentJpaRepository.findByOrderId(orderId).get();
         assertThat(shipment.getStatus()).isEqualTo(ShipmentStatus.READY);

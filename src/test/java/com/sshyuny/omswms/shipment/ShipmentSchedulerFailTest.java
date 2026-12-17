@@ -9,14 +9,17 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,7 +40,15 @@ public class ShipmentSchedulerFailTest extends ShipmentSchedulerTestSupport {
     EntityManager em;
     @MockitoSpyBean
     ShipmentService shipmentService;
+    @MockitoBean
+    Clock clock;
 
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 18, 20, 7);
+
+    @BeforeEach
+    void setUp() {
+        fixClock(clock, NOW);
+    }
 
     @Test
     @Transactional
@@ -58,8 +69,27 @@ public class ShipmentSchedulerFailTest extends ShipmentSchedulerTestSupport {
 
         // then
         OutboxEvent savedEvent = findEvent(event.getId());
-        assertThat(savedEvent.getLastFailedAt()).isNotNull();
+        assertThat(savedEvent.getLastFailedAt()).isEqualTo(NOW);
         assertThat(savedEvent.getAttemptCount()).isEqualTo(1);
+    }
+
+    @Test
+    @Transactional
+    void 스케줄러는_Clock의_현재_시각으로_재시도_대기를_판단한다() {
+        // given
+        OutboxEvent retryWaitingEvent = createRetryEvent(1L, 1, NOW.minusMinutes(9));
+        outboxEventJpaRepository.save(retryWaitingEvent);
+
+        // when
+        sut.run();
+
+        em.flush();
+        em.clear();
+
+        // then
+        OutboxEvent savedEvent = findEvent(retryWaitingEvent.getId());
+        assertThat(savedEvent.getAttemptCount()).isEqualTo(1);
+        assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
     }
 
     @Test
@@ -144,7 +174,7 @@ public class ShipmentSchedulerFailTest extends ShipmentSchedulerTestSupport {
         for (OutboxEvent failedEvent : List.of(invalidPayload, invalidOrderId)) {
             OutboxEvent savedEvent = findEvent(failedEvent.getId());
             assertThat(savedEvent.getAttemptCount()).isEqualTo(1);
-            assertThat(savedEvent.getLastFailedAt()).isNotNull();
+            assertThat(savedEvent.getLastFailedAt()).isEqualTo(NOW);
             assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
         }
         OutboxEvent savedValidEvent = findEvent(validEvent.getId());
@@ -170,7 +200,7 @@ public class ShipmentSchedulerFailTest extends ShipmentSchedulerTestSupport {
 
         OutboxEvent savedEvent = findEvent(event.getId());
         assertThat(savedEvent.getAttemptCount()).isEqualTo(1);
-        assertThat(savedEvent.getLastFailedAt()).isNotNull();
+        assertThat(savedEvent.getLastFailedAt()).isEqualTo(NOW);
         assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
         verify(shipmentService, never()).createShipment(any());
     }
@@ -192,7 +222,7 @@ public class ShipmentSchedulerFailTest extends ShipmentSchedulerTestSupport {
 
         OutboxEvent savedEvent = findEvent(event.getId());
         assertThat(savedEvent.getAttemptCount()).isEqualTo(6);
-        assertThat(savedEvent.getLastFailedAt()).isAfter(previousFailureTime);
+        assertThat(savedEvent.getLastFailedAt()).isEqualTo(NOW);
         assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.FAILED);
     }
 
@@ -253,7 +283,7 @@ public class ShipmentSchedulerFailTest extends ShipmentSchedulerTestSupport {
         OutboxEvent validEvent = findEvent(newRequest.getId());
         assertThat(duplicateShipmentEvent.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
         assertThat(validEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
-        assertThat(validEvent.getProcessedAt()).isNotNull();
+        assertThat(validEvent.getProcessedAt()).isEqualTo(NOW);
     }
 
 }
