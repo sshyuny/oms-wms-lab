@@ -91,7 +91,7 @@ payload 변환 실패 `catch`(64–71행)와 출고 생성 실패 `catch`(83–9
   - `hasShipmentOf` 반환 타입을 `Boolean`에서 `boolean`으로 바꿨다. `ShipmentSchedulerFailTest`의 스텁(`thenReturn(false)`)은 그대로 동작한다.
   - `orElseThrow()`에 메시지를 줬다. 예외 타입은 `NoSuchElementException` 그대로 두고 메시지에 `eventId`를 담는다. 스케줄러의 `catch (Exception)` 동작은 같다. 변경 전에 `ShipmentSchedulerTest`에 이벤트가 없을 때 예외 메시지에 `eventId=-1`이 들어가는지 확인하는 테스트를 추가해 실패를 확인했다.
   - `./gradlew test --rerun-tasks` 전체 54개 통과.
-- 남은 항목: 3번(보류), 9번 중 `createShipment`의 `@Transactional` 자기 호출(인지만), 10번(4단계 시작 직전에 진행). 1·2·4·5·6·7번과 9번 a·b·c·이벤트 타입 문자열은 해소됐다. 8번은 정책 때문에 하지 않기로 했다.
+- 남은 항목: 3번(보류). 1·2·4·5·6·7·10번과 9번 전체는 해소됐다(9번 `createShipment`의 `@Transactional` 자기 호출은 10번 적용 때 어노테이션을 빼며 해소). 8번은 정책 때문에 하지 않기로 했다.
 
 ## 7. 시각 획득 일원화 — 정책 확인 필요
 
@@ -149,6 +149,19 @@ payload 변환 실패 `catch`(64–71행)와 출고 생성 실패 `catch`(83–9
 - 4-1 `[OUTBOX-1]` ([#11](https://github.com/sshyuny/oms-wms-lab/issues/11)): 이 10번 리팩토링(이벤트 처리기 분리). 브랜치 `refactor/outbox-1/...`.
 - 4-2 `[WH-1]`: 4단계 본 과제(두 번째 창고 추가, 분할 출고). 브랜치 `feature/wh-1/...`.
 - 4-1을 먼저 머지한 뒤 4-2를 시작한다. 3단계 후속 작업은 그 뒤로 미룬다.
+
+**적용 (2026-12-18, 브랜치 `refactor/outbox-1/split-event-processing`, `b430fe3`)**
+
+- `shipment.ShipmentEventProcessor`(`@Component`)를 만들고 `createShipmentFromEvent` 흐름 전체와 트랜잭션 경계를 옮겼다. 메서드 이름과 흐름은 그대로다. 흐름에서만 쓰던 의존성(`OutboxEventJpaRepository`, `ShipmentEventRepository`, `Clock`)도 함께 옮겼다. 정책 값과 판단식은 6번(C)으로 이미 `OutboxEvent`에 있어 범위 밖이다.
+- `ShipmentService`에는 `createShipment`, `hasShipmentOf`, 조회, 피킹·패킹·출고만 남는다. 스케줄러는 처리기를 호출하고, 처리기가 `ShipmentService`를 호출한다.
+- 패키지는 `shipment`로 정했다. payload 형식이 출고 이벤트 전용이고 `ShipmentEventRepository`와 같은 패키지다. `common`에 두면 `common`이 `shipment`에 의존하게 된다.
+- 트랜잭션 경계:
+  - 분리만 하면 처리기 → `createShipment` 호출이 프록시를 거쳐 `@Transactional`이 처음으로 적용된다. 업무 예외(`WAREHOUSE_SUSPENDED`)가 참여 트랜잭션을 rollback-only로 표시하고, 처리기가 `catch`로 잡아도 커밋 때 `UnexpectedRollbackException`으로 전체가 롤백되어 시도 횟수·`lastFailedAt`이 남지 않았다. `PaymentApiTest.창고가_중지돼있어도_결제가_완료된다`가 실패했다(시도 횟수 기대 1, 실제 0).
+  - A 선택: `createShipment`에서 `@Transactional`을 빼고, 클래스 수준 `@Transactional(readOnly = true)`를 조회 메서드 3개로 내렸다. `createShipment`는 호출한 쪽의 트랜잭션에서 실행되고 예외에 롤백 표시를 하지 않아, 분리 전과 같다.
+  - 버린 대안 B(검토만): `noRollbackFor = BusinessException.class`. 업무 예외가 아닌 런타임 예외는 여전히 롤백되어 5-1 "모든 실패에 같은 재시도 정책"과 어긋난다.
+  - 실패를 별도 트랜잭션에서 기록하는 정책 변경(F 후보)은 동작 변경이라 [#12](https://github.com/sshyuny/oms-wms-lab/issues/12) `[OUTBOX-2]`로 분리했다.
+- 테스트: `ShipmentSchedulerTest`의 직접 호출만 처리기로 바꿨다. `ShipmentSchedulerFailTest`의 스파이 스텁(`createShipment`, `hasShipmentOf`)은 그대로 동작한다. 다만 이 테스트는 위 회귀가 있는 상태에서도 통과했다. 스텁으로 던진 예외로는 rollback-only가 표시되지 않았고, 회귀는 실제로 창고를 중지시키는 `PaymentApiTest`만 잡았다.
+- `./gradlew test --rerun-tasks` 전체 55개 통과.
 
 ## 권장 순서 (동작 보존 항목만)
 
