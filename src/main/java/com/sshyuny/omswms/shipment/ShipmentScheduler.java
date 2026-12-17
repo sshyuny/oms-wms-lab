@@ -1,5 +1,6 @@
 package com.sshyuny.omswms.shipment;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -21,11 +22,12 @@ public class ShipmentScheduler {
 
     private final OutboxEventJpaRepository outboxEventJpaRepository;
     private final ShipmentService shipmentService;
+    private final Clock clock;
 
     @Scheduled(fixedRate = 10000)
     public void run() {
 
-        LocalDateTime evaluationTime = LocalDateTime.now();
+        LocalDateTime evaluationTime = LocalDateTime.now(clock);
         processPendingEvents(evaluationTime);
     }
 

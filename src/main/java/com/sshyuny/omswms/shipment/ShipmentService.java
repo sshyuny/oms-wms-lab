@@ -10,6 +10,7 @@ import com.sshyuny.omswms.order.OrderStatus;
 import com.sshyuny.omswms.warehouse.Warehouse;
 import com.sshyuny.omswms.warehouse.WarehouseRepository;
 import com.sshyuny.omswms.warehouse.WarehouseStatus;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.NoSuchElementException;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,7 @@ public class ShipmentService {
     private final OrderRepository orderRepository;
     private final OutboxEventJpaRepository outboxEventJpaRepository;
     private final ShipmentEventRepository shipmentEventRepository;
+    private final Clock clock;
 
     @Value("${app.default-warehouse-id}")
     private Long defaultWarehouseId;
@@ -58,13 +60,13 @@ public class ShipmentService {
                 throw new IllegalArgumentException("출고 생성 이벤트 payload에 주문 ID가 없음");
             }
         } catch (Exception e) {
-            event.recordFailure(LocalDateTime.now());
+            event.recordFailure(LocalDateTime.now(clock));
             log.error("출고 생성 이벤트 페이로드 JSON 파싱 중 실패: eventId={}", event.getId(), e);
             return;
         }
 
         if (hasShipmentOf(orderId)) {
-            event.markAlreadyProcessed(LocalDateTime.now());
+            event.markAlreadyProcessed(LocalDateTime.now(clock));
             log.warn("출고 생성 이벤트 - 이미 출고가 생성되어있음: eventId={}, orderId={}", event.getId(), orderId);
             return;
         }
@@ -72,12 +74,12 @@ public class ShipmentService {
         try {
             createShipment(orderId);
         } catch (Exception e) {
-            event.recordFailure(LocalDateTime.now());
+            event.recordFailure(LocalDateTime.now(clock));
             log.error("출고 생성 이벤트 처리 실패: eventId={}, orderId={}", event.getId(), orderId, e);
             return;
         }
 
-        event.markProcessed(LocalDateTime.now());
+        event.markProcessed(LocalDateTime.now(clock));
     }
 
     @Transactional
