@@ -53,8 +53,8 @@
 - 직접 시도하지 않은 대안을 직접 시도한 것처럼 쓰지 않는다. 수치에는 기준(스레드 수 등)을 붙인다.
 
 ### merge 후 정리
-- squash merge는 사용자가 GitHub에서 한다.
-- AI는 squash 커밋과 작업 브랜치의 파일 내용이 같은지 확인하고, 로컬 `main`을 fast-forward로 갱신한다. 불가능하면 상태를 보고한다.
+- 일반 merge(merge commit)는 사용자가 GitHub에서 한다. squash merge는 하지 않는다.
+- AI는 merge 커밋과 작업 브랜치의 파일 내용이 같은지 확인하고, 로컬 `main`을 fast-forward로 갱신한다. 불가능하면 상태를 보고한다.
 - `git reset --hard`는 사용자가 직접 실행한다.
 - 작업 브랜치는 로컬에서만 삭제하고 원격 브랜치는 남긴다.
 - 실제 해결 기록이나 README 같은 문서 변경은 사용자가 요청하면 `main`에 바로 커밋하고 push한다.
