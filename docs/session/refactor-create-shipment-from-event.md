@@ -91,7 +91,7 @@ payload 변환 실패 `catch`(64–71행)와 출고 생성 실패 `catch`(83–9
   - `hasShipmentOf` 반환 타입을 `Boolean`에서 `boolean`으로 바꿨다. `ShipmentSchedulerFailTest`의 스텁(`thenReturn(false)`)은 그대로 동작한다.
   - `orElseThrow()`에 메시지를 줬다. 예외 타입은 `NoSuchElementException` 그대로 두고 메시지에 `eventId`를 담는다. 스케줄러의 `catch (Exception)` 동작은 같다. 변경 전에 `ShipmentSchedulerTest`에 이벤트가 없을 때 예외 메시지에 `eventId=-1`이 들어가는지 확인하는 테스트를 추가해 실패를 확인했다.
   - `./gradlew test --rerun-tasks` 전체 54개 통과.
-- 남은 항목: 3번(보류), 9번 중 `createShipment`의 `@Transactional` 자기 호출(인지만), 8·10번(정책·범위 결정 필요). 1·2·4·5·6·7번과 9번 a·b·c·이벤트 타입 문자열은 해소됐다.
+- 남은 항목: 3번(보류), 9번 중 `createShipment`의 `@Transactional` 자기 호출(인지만), 10번(범위 결정 필요). 1·2·4·5·6·7번과 9번 a·b·c·이벤트 타입 문자열은 해소됐다. 8번은 정책 때문에 하지 않기로 했다.
 
 ## 7. 시각 획득 일원화 — 정책 확인 필요
 
@@ -116,6 +116,12 @@ payload 변환 실패 `catch`(64–71행)와 출고 생성 실패 `catch`(83–9
 
 - payload 쪽을 `JacksonException | NumberFormatException`으로 좁히거나, 출고 생성 쪽을 `BusinessException`으로 좁히면 예상 밖 예외가 메서드 밖으로 나가 트랜잭션이 롤백되고 시도 횟수가 남지 않는다. 5-1 "모든 실패에 동일한 재시도 정책" 결정과 어긋난다.
 - **이번 리팩토링에서는 손대지 않는 것을 권장**하고, 필요하면 정책 논의로 분리한다.
+
+**결정 (2026-12-17): 하지 않는다 — 정책 때문.**
+
+- 시도해 본 것(커밋하지 않고 되돌림): payload 쪽 `catch`를 `JacksonException | IllegalArgumentException`으로, 출고 생성 쪽을 `BusinessException`으로 좁혔다. 출고 생성 중 `IllegalStateException`이 나면 시도 횟수 0·`lastFailedAt` 없음·`PENDING`으로 남는 것을 테스트로 확인했고(변경 전 실패, 변경 후 통과), 기존 테스트는 그대로 통과했다.
+- 하지 않는 이유: 예상 밖 예외가 메서드 밖으로 나가면 트랜잭션이 롤백되어 시도 횟수와 실패 시각이 남지 않는다. 그러면 재시도 한도(6회)와 간격(10분)이 적용되지 않아, 같은 버그가 반복되는 이벤트를 스케줄러가 매 실행(10초)마다 끝없이 다시 시도한다. 3단계의 "모든 실패에 같은 재시도 정책"(5-1) 결정과 어긋난다.
+- 다시 검토할 조건: 실패를 새 트랜잭션에서 기록하는 후속 작업(F 후보)으로 롤백돼도 시도 횟수가 남게 되면, 버그성 예외를 업무 실패와 구분하는 목적으로 다시 볼 수 있다.
 
 ## 9. 작은 정리 — 동작 보존
 
