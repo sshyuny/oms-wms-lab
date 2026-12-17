@@ -30,7 +30,7 @@ public class ShipmentSchedulerTest extends ShipmentSchedulerTestSupport {
     @Autowired
     ShipmentJpaRepository shipmentJpaRepository;
     @Autowired
-    ShipmentService shipmentService;
+    ShipmentEventProcessor shipmentEventProcessor;
     @MockitoBean
     Clock clock;
 
@@ -110,7 +110,7 @@ public class ShipmentSchedulerTest extends ShipmentSchedulerTestSupport {
 
     @Test
     void 이벤트가_없으면_이벤트_ID를_담은_예외를_던진다() {
-        assertThatThrownBy(() -> shipmentService.createShipmentFromEvent(-1L, LocalDateTime.now()))
+        assertThatThrownBy(() -> shipmentEventProcessor.createShipmentFromEvent(-1L, LocalDateTime.now()))
             .isInstanceOf(NoSuchElementException.class)
             .hasMessageContaining("eventId=-1");
     }
