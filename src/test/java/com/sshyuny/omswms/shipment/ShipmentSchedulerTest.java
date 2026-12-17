@@ -1,52 +1,51 @@
 package com.sshyuny.omswms.shipment;
 
+import static com.sshyuny.omswms.shipment.ShipmentEventFixture.createShipmentEvent;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.NoSuchElementException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sshyuny.omswms.common.OutboxEvent;
-import com.sshyuny.omswms.common.OutboxEventJpaRepository;
+import com.sshyuny.omswms.common.OutboxEventType;
 import com.sshyuny.omswms.common.OutboxEventStatus;
-import com.sshyuny.omswms.IntegrationTest;
 
 import jakarta.persistence.EntityManager;
 
-public class ShipmentSchedulerTest extends IntegrationTest {
+public class ShipmentSchedulerTest extends ShipmentSchedulerTestSupport {
 
     @Autowired
     ShipmentScheduler sut;
     @Autowired
     EntityManager em;
-    @Autowired 
-    OutboxEventJpaRepository outboxEventJpaRepository;
     @Autowired
     ShipmentJpaRepository shipmentJpaRepository;
+    @Autowired
+    ShipmentService shipmentService;
 
     @Transactional
     @Test
-    void PENDING_상태의_출고_생성_이벤트를_처리한다() {
+    void PENDING_상태의_출고_생성_요청만_처리한다() {
         // given
-        OutboxEvent outboxEvent1 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
-            {"orderId": 1}
-        """);
-        OutboxEvent outboxEvent2 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
-            {"orderId": 2}
-        """);
-        outboxEvent2.setStatus(OutboxEventStatus.PROCESSED);
-        LocalDateTime givenTime = LocalDateTime.of(2026, 11, 14, 13, 44);
-        outboxEvent2.setProcessedAt(givenTime);
-        OutboxEvent outboxEvent3 = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
-            {"orderId": 3}
-        """);
-        outboxEvent3.setEventType("TEST");
+        OutboxEvent pendingRequest = createShipmentEvent(1L);
+        OutboxEvent processedRequest = createShipmentEvent(2L);
+        processedRequest.setStatus(OutboxEventStatus.PROCESSED);
+        LocalDateTime originalProcessedAt = LocalDateTime.of(2026, 11, 14, 13, 44);
+        processedRequest.setProcessedAt(originalProcessedAt);
 
-        outboxEventJpaRepository.save(outboxEvent1);
-        outboxEventJpaRepository.save(outboxEvent2);
-        outboxEventJpaRepository.save(outboxEvent3);
+        outboxEventJpaRepository.save(pendingRequest);
+        outboxEventJpaRepository.save(processedRequest);
+        // OutboxEventType에 없는 타입은 엔티티로 만들 수 없어 직접 저장한다
+        jdbcTemplate.update("""
+            insert into outbox_event (event_type, payload, status, created_at)
+            values ('TEST', '{"orderId": 3}', 'PENDING', now(6))
+            """);
 
         // when
         sut.run();
@@ -55,23 +54,53 @@ public class ShipmentSchedulerTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent oe1 = outboxEventJpaRepository.findById(outboxEvent1.getId()).get();
-        OutboxEvent oe2 = outboxEventJpaRepository.findById(outboxEvent2.getId()).get();
-        OutboxEvent oe3 = outboxEventJpaRepository.findById(outboxEvent3.getId()).get();
+        OutboxEvent newlyProcessedEvent = findEvent(pendingRequest.getId());
+        OutboxEvent previouslyProcessedEvent = findEvent(processedRequest.getId());
+        // 엔티티로 읽으면 'TEST'를 OutboxEventType으로 바꾸다 매핑 예외가 나서 SQL로 조회한다
+        Map<String, Object> otherTypeEvent = jdbcTemplate.queryForMap(
+            "select status, processed_at from outbox_event where event_type = 'TEST'");
 
-        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
-        assertThat(oe1.getProcessedAt()).isNotNull();
-        assertThat(oe2.getProcessedAt()).isEqualTo(givenTime);
-        assertThat(oe3.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
-        assertThat(oe3.getProcessedAt()).isNull();
+        assertThat(newlyProcessedEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
+        assertThat(newlyProcessedEvent.getProcessedAt()).isNotNull();
+        assertThat(previouslyProcessedEvent.getProcessedAt()).isEqualTo(originalProcessedAt);
+        assertThat(otherTypeEvent.get("status")).isEqualTo("PENDING");
+        assertThat(otherTypeEvent.get("processed_at")).isNull();
 
-        Shipment shipment1 = shipmentJpaRepository.findByOrderId(1L).get();
-        boolean isShipment2Empty = shipmentJpaRepository.findByOrderId(2L).isEmpty();
-        boolean isShipment3Empty = shipmentJpaRepository.findByOrderId(3L).isEmpty();
+        Shipment createdShipment = shipmentJpaRepository.findByOrderId(1L).get();
+        boolean noShipmentForProcessedRequest = shipmentJpaRepository.findByOrderId(2L).isEmpty();
+        boolean noShipmentForUnrelatedEvent = shipmentJpaRepository.findByOrderId(3L).isEmpty();
 
-        assertThat(shipment1.getStatus()).isEqualTo(ShipmentStatus.READY);
-        assertThat(isShipment2Empty).isTrue();
-        assertThat(isShipment3Empty).isTrue();
+        assertThat(createdShipment.getStatus()).isEqualTo(ShipmentStatus.READY);
+        assertThat(noShipmentForProcessedRequest).isTrue();
+        assertThat(noShipmentForUnrelatedEvent).isTrue();
+    }
+
+    @Transactional
+    @Test
+    void 주문_ID가_숫자_문자열이어도_출고를_생성한다() {
+        // given
+        OutboxEvent event = new OutboxEvent(OutboxEventType.SHIPMENT_CREATION_REQUESTED, """
+            {"orderId": "12"}
+        """);
+        outboxEventJpaRepository.save(event);
+
+        // when
+        sut.run();
+
+        em.flush();
+        em.clear();
+
+        // then
+        OutboxEvent savedEvent = findEvent(event.getId());
+        assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED);
+        assertThat(shipmentJpaRepository.findByOrderId(12L)).isPresent();
+    }
+
+    @Test
+    void 이벤트가_없으면_이벤트_ID를_담은_예외를_던진다() {
+        assertThatThrownBy(() -> shipmentService.createShipmentFromEvent(-1L, LocalDateTime.now()))
+            .isInstanceOf(NoSuchElementException.class)
+            .hasMessageContaining("eventId=-1");
     }
 
 }

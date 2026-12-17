@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import com.sshyuny.omswms.common.OutboxEvent;
 import com.sshyuny.omswms.common.OutboxEventJpaRepository;
 import com.sshyuny.omswms.common.OutboxEventStatus;
+import com.sshyuny.omswms.common.OutboxEventType;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,7 +32,7 @@ public class ShipmentScheduler {
     void processPendingEvents(LocalDateTime evaluationTime) {
 
         List<OutboxEvent> shipmentCreationEvents = outboxEventJpaRepository.findByEventTypeAndStatus(
-            "SHIPMENT_CREATION_REQUESTED", OutboxEventStatus.PENDING);
+            OutboxEventType.SHIPMENT_CREATION_REQUESTED, OutboxEventStatus.PENDING);
         
         for (OutboxEvent event : shipmentCreationEvents) {
 
@@ -43,6 +44,4 @@ public class ShipmentScheduler {
         }
     }
 
-    record ShipmentCreation(String orderId) {}
-    
 }

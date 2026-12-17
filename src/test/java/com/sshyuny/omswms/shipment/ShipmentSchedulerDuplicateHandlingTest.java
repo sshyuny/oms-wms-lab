@@ -1,19 +1,18 @@
 package com.sshyuny.omswms.shipment;
 
+import static com.sshyuny.omswms.shipment.ShipmentEventFixture.createShipmentEvent;
 import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.sshyuny.omswms.IntegrationTest;
 import com.sshyuny.omswms.common.OutboxEvent;
-import com.sshyuny.omswms.common.OutboxEventJpaRepository;
 import com.sshyuny.omswms.common.OutboxEventStatus;
 
 import jakarta.persistence.EntityManager;
 
-public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
+public class ShipmentSchedulerDuplicateHandlingTest extends ShipmentSchedulerTestSupport {
     
     @Autowired
     ShipmentScheduler sut;
@@ -21,23 +20,17 @@ public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
     ShipmentJpaRepository shipmentJpaRepository;
     @Autowired
     EntityManager em;
-    @Autowired 
-    OutboxEventJpaRepository outboxEventJpaRepository;
 
     @Test
     @Transactional
-    void 이미_출고가_있지만_PENDING상태의_주문일때() throws Exception {
+    void 이미_출고가_있으면_PENDING_이벤트를_ALREADY_PROCESSED로_변경한다() throws Exception {
         // given
         Long orderId = 1L;
         createShipment(orderId);
 
-        OutboxEvent alreadyProcessed = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
-            {"orderId": %d}
-        """.formatted(orderId));
-        alreadyProcessed.setStatus(OutboxEventStatus.PENDING);
-        alreadyProcessed.setAttemptCount(1);
-        alreadyProcessed.setProcessedAt(null);
-        outboxEventJpaRepository.save(alreadyProcessed);
+        OutboxEvent pendingEvent = createShipmentEvent(orderId);
+        pendingEvent.setAttemptCount(1);
+        outboxEventJpaRepository.save(pendingEvent);
 
         // when
         sut.run();
@@ -46,13 +39,13 @@ public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent oe1 = outboxEventJpaRepository.findById(alreadyProcessed.getId()).get();
-        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.ALREADY_PROCESSED);
-        assertThat(oe1.getAttemptCount()).isEqualTo(2);
-        assertThat(oe1.getProcessedAt()).isNotNull();
+        OutboxEvent savedEvent = findEvent(pendingEvent.getId());
+        assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.ALREADY_PROCESSED);
+        assertThat(savedEvent.getAttemptCount()).isEqualTo(2);
+        assertThat(savedEvent.getProcessedAt()).isNotNull();
 
-        Shipment shipment = shipmentJpaRepository.findByOrderId(orderId).get(); // 하나의 출고만 생성됐는지 확인
-        assertThat(shipment.getStatus()).isEqualTo(ShipmentStatus.READY); // 출고에 이상이 없는지 확인
+        Shipment shipment = shipmentJpaRepository.findByOrderId(orderId).get();
+        assertThat(shipment.getStatus()).isEqualTo(ShipmentStatus.READY);
     }
 
     @Test
@@ -63,9 +56,7 @@ public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
         int attemptCount = 2;
         LocalDateTime processedTime = LocalDateTime.of(2026, 11, 18, 20, 06);
 
-        OutboxEvent alreadyProcessed = new OutboxEvent("SHIPMENT_CREATION_REQUESTED", """
-            {"orderId": %d}
-        """.formatted(orderId));
+        OutboxEvent alreadyProcessed = createShipmentEvent(orderId);
         alreadyProcessed.setStatus(OutboxEventStatus.ALREADY_PROCESSED);
         alreadyProcessed.setAttemptCount(attemptCount);
         alreadyProcessed.setProcessedAt(processedTime);
@@ -78,10 +69,10 @@ public class ShipmentSchedulerDuplicateHandlingTest extends IntegrationTest {
         em.clear();
 
         // then
-        OutboxEvent oe1 = outboxEventJpaRepository.findById(alreadyProcessed.getId()).get();
-        assertThat(oe1.getAttemptCount()).isEqualTo(attemptCount);
-        assertThat(oe1.getProcessedAt()).isEqualTo(processedTime);
-        assertThat(oe1.getStatus()).isEqualTo(OutboxEventStatus.ALREADY_PROCESSED);
+        OutboxEvent savedEvent = findEvent(alreadyProcessed.getId());
+        assertThat(savedEvent.getAttemptCount()).isEqualTo(attemptCount);
+        assertThat(savedEvent.getProcessedAt()).isEqualTo(processedTime);
+        assertThat(savedEvent.getStatus()).isEqualTo(OutboxEventStatus.ALREADY_PROCESSED);
     }
 
 }

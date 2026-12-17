@@ -4,7 +4,7 @@
 
 - 3단계(이슈 [#6](https://github.com/sshyuny/oms-wms-lab/issues/6), 아웃박스)는 [PR #8](https://github.com/sshyuny/oms-wms-lab/pull/8)로 머지 완료했다. 일반 머지(머지 커밋 `6d178f2`)이며 이슈 #6은 닫혔다.
 - README 단계별 기록에 3단계 행을 추가했고, `DO-NOT-READ/stage-3.md` 끝에 "실제 해결 기록"을 추가했다.
-- 작업 목록과 정책·진행 기록: [stage-3-outbox.md](stage-3-outbox.md)
+- 작업 목록과 정책·진행 기록: [stage-3-outbox.md](../stage-3-outbox.md)
 
 ## 역할과 읽기 범위
 

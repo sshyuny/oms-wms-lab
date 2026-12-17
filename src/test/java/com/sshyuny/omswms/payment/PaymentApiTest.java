@@ -10,6 +10,7 @@ import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
 import com.sshyuny.omswms.IntegrationTest;
 import com.sshyuny.omswms.common.OutboxEvent;
+import com.sshyuny.omswms.common.OutboxEventType;
 import com.sshyuny.omswms.common.OutboxEventJpaRepository;
 import com.sshyuny.omswms.common.OutboxEventStatus;
 import com.sshyuny.omswms.order.OrderRepository;
@@ -116,7 +117,7 @@ class PaymentApiTest extends IntegrationTest {
         assertThat(shipmentJpaRepository.findByOrderId(orderId)).isEmpty();
 
         List<OutboxEvent> events = outboxEventJpaRepository.findByEventTypeAndStatus(
-            "SHIPMENT_CREATION_REQUESTED", OutboxEventStatus.PENDING);
+            OutboxEventType.SHIPMENT_CREATION_REQUESTED, OutboxEventStatus.PENDING);
         assertThat(events).singleElement().satisfies(event -> {
             assertThat(event.getAttemptCount()).isEqualTo(1);
             assertThat(event.getLastFailedAt()).isNotNull();
