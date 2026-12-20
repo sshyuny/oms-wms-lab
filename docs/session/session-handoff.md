@@ -46,7 +46,7 @@
 
 - 2026-12-18 `./gradlew test --rerun-tasks` 전체 55개 통과(PR #13 코드 기준). 이 저장소에는 PR CI가 없다.
 - 머지 커밋 `d83e698`의 트리가 작업 브랜치와 같음을 확인했다. 머지 후 `main`에서 테스트를 다시 돌리지는 않았다.
-- `ShipmentSchedulerFailTest`는 스파이 스텁으로 예외를 던져 rollback-only 회귀를 잡지 못한다(A안 적용 전에도 통과). 실제 업무 예외로 실패 기록을 검증하는 테스트는 `PaymentApiTest` 하나뿐이다.
+- `ShipmentSchedulerFailTest`는 테스트 메서드에 `@Transactional`이 붙어 있어 처리기 트랜잭션이 테스트 트랜잭션에 참여한다. 그래서 커밋 시점의 rollback-only 회귀를 잡지 못한다(A안 적용 전에도 통과, 2026-12-18 실험으로 확인). 스텁 예외 자체는 프록시를 거쳐 rollback-only를 표시한다. 커밋까지 검증하는 테스트는 `PaymentApiTest` 하나뿐이다.
 - `IntegrationTest.createShipment` 헬퍼는 트랜잭션 없이 `createShipment`를 부르므로 창고 조회와 출고 저장이 각각 리포지토리 트랜잭션에서 실행된다. 운영 코드의 호출 경로는 처리기뿐이다.
 - 자동 스케줄링 실제 동작, 실제 프로세스 중단, 출고 지연 측정은 검증하지 않았다.
 - 테스트 SQL 로그는 `SPRING_JPA_SHOW_SQL=true` 환경변수로 켠다. IDE 테스트 러너는 Lombok 문제로 쓰지 않고 Gradle로 실행한다(IDE 진단 오류도 무시).

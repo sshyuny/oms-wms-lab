@@ -160,7 +160,9 @@ payload 변환 실패 `catch`(64–71행)와 출고 생성 실패 `catch`(83–9
   - A 선택: `createShipment`에서 `@Transactional`을 빼고, 클래스 수준 `@Transactional(readOnly = true)`를 조회 메서드 3개로 내렸다. `createShipment`는 호출한 쪽의 트랜잭션에서 실행되고 예외에 롤백 표시를 하지 않아, 분리 전과 같다.
   - 버린 대안 B(검토만): `noRollbackFor = BusinessException.class`. 업무 예외가 아닌 런타임 예외는 여전히 롤백되어 5-1 "모든 실패에 같은 재시도 정책"과 어긋난다.
   - 실패를 별도 트랜잭션에서 기록하는 정책 변경(F 후보)은 동작 변경이라 [#12](https://github.com/sshyuny/oms-wms-lab/issues/12) `[OUTBOX-2]`로 분리했다.
-- 테스트: `ShipmentSchedulerTest`의 직접 호출만 처리기로 바꿨다. `ShipmentSchedulerFailTest`의 스파이 스텁(`createShipment`, `hasShipmentOf`)은 그대로 동작한다. 다만 이 테스트는 위 회귀가 있는 상태에서도 통과했다. 스텁으로 던진 예외로는 rollback-only가 표시되지 않았고, 회귀는 실제로 창고를 중지시키는 `PaymentApiTest`만 잡았다.
+- 테스트: `ShipmentSchedulerTest`의 직접 호출만 처리기로 바꿨다. `ShipmentSchedulerFailTest`의 스파이 스텁(`createShipment`, `hasShipmentOf`)은 그대로 동작한다. 다만 이 테스트는 위 회귀가 있는 상태에서도 통과했고, 회귀는 실제로 창고를 중지시키는 `PaymentApiTest`(테스트 메서드에 `@Transactional` 없음)만 잡았다.
+  - 원인 (2026-12-18 확인): 스텁 예외도 rollback-only를 표시한다. `@MockitoSpyBean`은 프록시 → 스파이 → 원본 구조라 스텁 예외도 트랜잭션 인터셉터를 지난다. 회귀를 가린 것은 테스트 메서드의 `@Transactional`이다. 처리기 트랜잭션이 테스트 트랜잭션에 참여해 실제 커밋이 일어나지 않으므로 `UnexpectedRollbackException`이 나지 않고, 테스트는 같은 영속성 컨텍스트에서 메모리에 반영된 값을 읽는다. 처음에는 "스텁 예외가 프록시를 거치지 않는다"고 추정했지만 틀렸다.
+  - 실험(`첫_시도가_실패하면_실패_시각과_시도_횟수를_기록한다` 한 개, 실험 후 코드는 되돌림): A안 전 + 테스트 `@Transactional` 있음 → 통과 / A안 전 + 없음(`em.flush`·`em.clear`도 제거) → 실패(`lastFailedAt` null), `UnexpectedRollbackException` 로그 있음 / A안 + 없음 → 통과.
 - `./gradlew test --rerun-tasks` 전체 55개 통과.
 
 ## 권장 순서 (동작 보존 항목만)
